@@ -212,6 +212,12 @@ function ProductEditor({ brand, initial, title }: { brand: AdminBrand; initial: 
           <Field label="Stock quantity" value={d.stock} onChangeText={(v) => set({ stock: numeric(v, false) })} keyboardType="number-pad" />
           <ToggleRow label="Featured (pin to top)" hint="Pins this product to the very top of your catalog." value={d.featured} onChange={(featured) => set({ featured })} />
           <ToggleRow label="Available" value={d.available} onChange={(available) => set({ available })} />
+          <ToggleRow
+            label="Can be ordered"
+            hint="Off = still shown in your catalog, but customers can't add it to the cart."
+            value={d.purchasable}
+            onChange={(purchasable) => set({ purchasable })}
+          />
           <ToggleRow label="Free shipping" value={d.freeShipping} onChange={(freeShipping) => set({ freeShipping })} />
           {madeToOrderVisible(brand) ? (
             <ToggleRow

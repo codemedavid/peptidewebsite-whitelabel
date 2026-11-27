@@ -528,6 +528,11 @@ export function AdminAddProduct({
   // either way, so an unentitled owner editing a previously-marked product
   // saves it back unchanged instead of silently clearing the flag.
   const [madeToOrder, setMadeToOrder] = useState<boolean>(initial?.madeToOrder === true);
+  // "Can be ordered" (purchasable): false keeps the product listed but blocks
+  // the cart + order placement. Group Buys → Pricing also flips it, but a store
+  // without the Group Buy module never sees that screen — so without this box a
+  // paused product (e.g. one copied from a paused original) was stuck unbuyable.
+  const [purchasable, setPurchasable] = useState<boolean>(initial?.purchasable !== false);
   // Vials per supplier kit — group-buy-only stores (gb-moq-kits). Blank = not set.
   const [vialsPerKit, setVialsPerKit] = useState<number | string>(initial?.vialsPerKit ?? "");
   const [discount, setDiscount]     = useState<number | string>(initial?.discountPrice ?? 0);
@@ -755,11 +760,10 @@ export function AdminAddProduct({
       usdDiscountPrice: Number(usdDiscount) > 0 ? Number(usdDiscount) : undefined,
       productType: isGroupBuy ? "gb" : "onhand",
       gbPrice: isGroupBuy ? Number(gbPrice) || 0 : 0,
-      // Carried through untouched — this editor has no control for either flag
-      // (they're set in Group Buys → Pricing). Omitting them made every save here
-      // silently put a "not available" product back on sale, because the payload
-      // is the WHOLE product: a missing key reads as "cleared", not "unchanged".
-      purchasable: initial?.purchasable !== false,
+      // purchasable has its own "Can be ordered" box above. priceOnRequest is
+      // still carried through untouched (set in Group Buys → Pricing): the
+      // payload is the WHOLE product, so a missing key reads as "cleared".
+      purchasable,
       priceOnRequest: initial?.priceOnRequest === true,
       reseller: {
         vialsOnly: Number(resellerVials) || 0,
@@ -1055,6 +1059,13 @@ export function AdminAddProduct({
                 <input type="checkbox" checked={available}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAvailable(e.target.checked)} />
                 <span>✅ Available</span>
+              </label>
+              <label className="admin-check">
+                <input type="checkbox" checked={purchasable}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPurchasable(e.target.checked)} />
+                <span title="Unticked = still shown in your catalog, but customers can't add it to the cart (the button reads 'Not available').">
+                  🛒 Can be ordered
+                </span>
               </label>
               <label className="admin-check">
                 <input type="checkbox" checked={freeShipping}

@@ -7,7 +7,7 @@ import { RESELLER_MIN_QTY, type CatalogProduct, type ProductClass, type ProductM
  * field can be cleared; `toSavePayload` coerces them the way the website does.
  *
  * The payload is the WHOLE product: a key left out reads as "cleared" on the
- * server, so fields this form has no control for (purchasable, priceOnRequest,
+ * server, so fields this form has no control for (priceOnRequest,
  * sizes, per-option group prices) are carried through from the loaded product.
  */
 
@@ -55,6 +55,8 @@ export type ProductDraft = {
   stock: string;
   featured: boolean;
   available: boolean;
+  /** false = listed but not orderable ("Not available" button). */
+  purchasable: boolean;
   freeShipping: boolean;
   madeToOrder: boolean;
   discountOn: boolean;
@@ -124,6 +126,7 @@ export function draftFromProduct(p: CatalogProduct | null, firstCategoryId: stri
     stock: s(p?.stock ?? 0),
     featured: p?.featured === true,
     available: p?.available !== false,
+    purchasable: p?.purchasable !== false,
     freeShipping: p?.freeShipping === true,
     // Seeded from the product even when the owner isn't entitled, so an edit
     // saves the flag back unchanged instead of silently clearing it.
@@ -278,8 +281,10 @@ export function toSavePayload(d: ProductDraft, initial: CatalogProduct | null, c
     discountEnabled: d.discountOn,
     productType: d.isGroupBuy ? "gb" : "onhand",
     gbPrice: d.isGroupBuy ? toNum(d.gbPrice) : 0,
+    // Its own "Can be ordered" switch (Group Buys → Pricing flips it too, but
+    // a store without the Group Buy module never sees that screen).
+    purchasable: d.purchasable,
     // Carried through untouched — set in Group Buys → Pricing, never here.
-    purchasable: initial?.purchasable !== false,
     priceOnRequest: initial?.priceOnRequest === true,
     // Always sent (the payload is the WHOLE product). The switch only shows
     // with the Sale Campaign grant; without it the draft keeps the saved value,
