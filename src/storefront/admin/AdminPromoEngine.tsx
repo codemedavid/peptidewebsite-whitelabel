@@ -57,6 +57,7 @@ function SaleCampaignCard({ brand }: { brand: Brand }) {
   const [teaser, setTeaser] = useState(initial.teaser);
   const [teaserDays, setTeaserDays] = useState<number | string>(initial.teaserDays);
   const [showBar, setShowBar] = useState(initial.showBar);
+  const [endsSoon, setEndsSoon] = useState(initial.endsSoon);
   const [saving, setSaving] = useState(false);
 
   const payload = {
@@ -67,6 +68,7 @@ function SaleCampaignCard({ brand }: { brand: Brand }) {
     teaser,
     teaserDays: Number(teaserDays) || 0,
     showBar,
+    endsSoon,
   };
   const saved = brand.saleCampaign ?? EMPTY_SALE_CAMPAIGN;
   const phase = campaignPhase(saved, true);
@@ -144,6 +146,11 @@ function SaleCampaignCard({ brand }: { brand: Brand }) {
               onChange={(e) => setTeaserDays(e.target.value)} />
             days before it starts
           </span>
+        </label>
+        <label className="admin-check">
+          <input type="checkbox" checked={endsSoon} disabled={!showBar}
+            onChange={(e) => setEndsSoon(e.target.checked)} />
+          <span>While it&apos;s live, say &ldquo;Ends soon!&rdquo; instead of counting down</span>
         </label>
       </div>
 

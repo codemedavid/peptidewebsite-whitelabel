@@ -27,6 +27,8 @@ import {
   isWindowLive,
   normalizeSaleCampaign,
   saleCampaignError,
+  campaignBarText,
+  campaignClockText,
   stampCampaignWindow,
   type CampaignWindow,
 } from "../src/lib/storefront/sale-campaign";
@@ -114,6 +116,23 @@ check("an 'on' campaign with missing or backwards dates is saved OFF", () => {
   );
   assert.ok(saleCampaignError({ enabled: true, startsAt: WINDOW.endsAt, endsAt: WINDOW.startsAt }));
   assert.equal(saleCampaignError({ enabled: false }), null);
+});
+
+check("'Ends soon' is opt-in and survives a save", () => {
+  assert.equal(normalizeSaleCampaign({ enabled: true, ...WINDOW }).endsSoon, false);
+  assert.equal(normalizeSaleCampaign({ enabled: true, ...WINDOW, endsSoon: true }).endsSoon, true);
+  assert.equal(normalizeSaleCampaign({ enabled: true, ...WINDOW, endsSoon: "yes" }).endsSoon, false);
+});
+
+check("the bar text: countdowns by default, 'Ends soon!' with no clock when the owner asks", () => {
+  const on = normalizeSaleCampaign({ enabled: true, ...WINDOW });
+  const start = Date.parse(WINDOW.startsAt);
+  const during = start + 60_000;
+  assert.deepEqual(campaignBarText(on, "live", during), { label: "ends in", clock: campaignClockText(WINDOW.endsAt, during), target: WINDOW.endsAt });
+  assert.deepEqual(campaignBarText({ ...on, endsSoon: true }, "live", during), { label: "Ends soon!", clock: null, target: WINDOW.endsAt });
+  // The teaser still counts down to the start, even with 'Ends soon' on.
+  assert.equal(campaignBarText({ ...on, endsSoon: true }, "teaser", start - 60_000).label, "starts in");
+  assert.equal(campaignBarText({ ...on, endsSoon: true }, "teaser", start - 60_000).clock, "00:01:00");
 });
 
 check("name defaults, teaser days clamp to 1–30", () => {

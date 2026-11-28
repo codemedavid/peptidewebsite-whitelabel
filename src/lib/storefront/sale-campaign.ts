@@ -41,6 +41,12 @@ export type SaleCampaignConfig = {
   teaserDays: number;
   /** Show the countdown bar across the top of the storefront (default on). */
   showBar: boolean;
+  /**
+   * While LIVE, the bar reads "Ends soon!" instead of counting down to the end
+   * (default off). A long sale's "36d 22:18:05" reads as no hurry at all. The
+   * teaser still counts down to the start.
+   */
+  endsSoon: boolean;
 };
 
 /** The part every pricing surface needs — just the two instants. */
@@ -62,6 +68,7 @@ export const EMPTY_SALE_CAMPAIGN: SaleCampaignConfig = {
   teaser: true,
   teaserDays: DEFAULT_TEASER_DAYS,
   showBar: true,
+  endsSoon: false,
 };
 
 /** A parseable instant as a canonical ISO string, else "". */
@@ -91,6 +98,7 @@ export function normalizeSaleCampaign(input: unknown): SaleCampaignConfig {
     teaser: o.teaser !== false,
     teaserDays: Number.isFinite(days) && days >= 1 ? Math.min(days, MAX_TEASER_DAYS) : DEFAULT_TEASER_DAYS,
     showBar: o.showBar !== false,
+    endsSoon: o.endsSoon === true,
   };
 }
 
@@ -189,6 +197,35 @@ export type CountdownParts = {
 };
 
 /** Split the time left until `target` into clock units (never negative). */
+export const ENDS_SOON_LABEL = "Ends soon!";
+
+/** "2d 04:11:09" / "03:12:44" until `target`. */
+export function campaignClockText(target: string, now: number): string {
+  const p = campaignCountdownParts(target, now);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hms = `${pad(p.hours)}:${pad(p.minutes)}:${pad(p.seconds)}`;
+  return p.days > 0 ? `${p.days}d ${hms}` : hms;
+}
+
+export type CampaignBarText = { label: string; clock: string | null; target: string };
+
+/**
+ * What the bar says in a showing phase: "starts in <clock>" during the teaser,
+ * "ends in <clock>" while live — or "Ends soon!" with no clock when the owner
+ * switched endsSoon on. Mirrored by the app's campaignBar (test:app-promo).
+ */
+export function campaignBarText(
+  campaign: Pick<SaleCampaignConfig, "startsAt" | "endsAt" | "endsSoon">,
+  phase: "teaser" | "live",
+  now: number,
+): CampaignBarText {
+  if (phase === "teaser") {
+    return { label: "starts in", clock: campaignClockText(campaign.startsAt, now), target: campaign.startsAt };
+  }
+  if (campaign.endsSoon) return { label: ENDS_SOON_LABEL, clock: null, target: campaign.endsAt };
+  return { label: "ends in", clock: campaignClockText(campaign.endsAt, now), target: campaign.endsAt };
+}
+
 export function campaignCountdownParts(target: string, now: number): CountdownParts {
   const left = Math.max(0, Date.parse(target) - now);
   const totalSeconds = Math.floor(left / 1000);

@@ -106,6 +106,7 @@ check("the catalog carries the campaign only with the grant and a runnable campa
     teaser: true,
     teaserDays: 3,
     showBar: true,
+    endsSoon: false,
   });
   assert.equal(toShopSaleCampaign(CAMPAIGN, false), null, "no grant → no bar");
   assert.equal(toShopSaleCampaign({ ...CAMPAIGN, enabled: false }, true), null, "switched off → no bar");
@@ -141,6 +142,14 @@ check("the bar: teaser counts to the start, live counts to the end, hidden other
   assert.equal(campaignBar(shop, START - 4 * DAY), null, "before the teaser");
   assert.equal(campaignBar({ ...shop, showBar: false }, DURING), null, "owner hid the bar");
   assert.equal(campaignBar(null, DURING), null);
+});
+
+check("'Ends soon' reaches the phone and replaces the live clock, not the teaser", () => {
+  const shop = toShopSaleCampaign({ ...CAMPAIGN, endsSoon: true }, true)!;
+  assert.equal(shop.endsSoon, true);
+  assert.deepEqual(campaignBar(shop, DURING), { phase: "live", label: "Ends soon!", clock: "", target: shop.endsAt });
+  assert.equal(campaignBar(shop, BEFORE)?.clock, "02:00:00", "teaser still counts down");
+  assert.equal(toShopSaleCampaign(CAMPAIGN, true)!.endsSoon, false);
 });
 
 // ── quote: voucher ladder + free shipping ────────────────────────────────────

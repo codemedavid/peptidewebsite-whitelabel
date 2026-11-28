@@ -42,5 +42,8 @@ export function campaignBar(campaign: ShopSaleCampaign | null | undefined, now: 
   const phase = campaignPhase(campaign, now);
   if (phase !== "teaser" && phase !== "live") return null;
   const target = phase === "live" ? campaign.endsAt : campaign.startsAt;
+  // Mirrors the website's campaignBarText: the owner's "Ends soon" swaps the
+  // live clock for a fixed line; the teaser always counts down.
+  if (phase === "live" && campaign.endsSoon) return { phase, label: "Ends soon!", clock: "", target };
   return { phase, label: phase === "live" ? "ends in" : "starts in", clock: countdownText(target, now), target };
 }

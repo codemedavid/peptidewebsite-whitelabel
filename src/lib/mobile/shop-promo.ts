@@ -39,6 +39,7 @@ export function toShopSaleCampaign(
     teaser: campaign.teaser,
     teaserDays: campaign.teaserDays,
     showBar: campaign.showBar,
+    endsSoon: campaign.endsSoon === true,
   };
 }
 

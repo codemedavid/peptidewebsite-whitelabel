@@ -50,9 +50,11 @@ function CampaignClock({ campaign }: { campaign: ShopSaleCampaign }) {
       <AppText variant="caption" color={t.brand.onPrimary} style={{ opacity: 0.85 }}>
         {bar.label}
       </AppText>
-      <AppText variant="bodyStrong" color={t.brand.onPrimary} style={styles.clock}>
-        {bar.clock}
-      </AppText>
+      {bar.clock ? (
+        <AppText variant="bodyStrong" color={t.brand.onPrimary} style={styles.clock}>
+          {bar.clock}
+        </AppText>
+      ) : null}
     </View>
   );
 }

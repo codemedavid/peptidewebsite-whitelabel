@@ -177,6 +177,8 @@ export type ShopSaleCampaign = {
   teaserDays: number;
   /** The owner's "show the countdown bar" switch. */
   showBar: boolean;
+  /** While live, show "Ends soon!" instead of the end countdown. Optional: older servers omit it. */
+  endsSoon?: boolean;
 };
 
 export type ShopCatalog = {

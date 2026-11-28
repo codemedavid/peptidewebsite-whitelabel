@@ -16,21 +16,14 @@ import { useEffect, useRef, useState } from "react";
 import type { Brand } from "../types";
 import { useStore } from "../store";
 import {
-  campaignCountdownParts,
+  campaignBarText,
   campaignPhase,
   type CampaignPhase,
 } from "@/lib/storefront/sale-campaign";
 
 const TICK_MS = 1000;
-const pad = (n: number) => String(n).padStart(2, "0");
 
 type Props = { brand: Brand };
-
-function clockText(target: string, now: number): string {
-  const p = campaignCountdownParts(target, now);
-  const hms = `${pad(p.hours)}:${pad(p.minutes)}:${pad(p.seconds)}`;
-  return p.days > 0 ? `${p.days}d ${hms}` : hms;
-}
 
 export function SaleCampaignBar({ brand }: Props) {
   const { refreshProducts } = useStore();
@@ -58,23 +51,25 @@ export function SaleCampaignBar({ brand }: Props) {
   if (phase !== "teaser" && phase !== "live") return null;
 
   const live = phase === "live";
-  const target = live ? campaign.endsAt : campaign.startsAt;
-  const when = new Date(target).toLocaleString();
+  const bar = campaignBarText(campaign, phase, now);
+  const when = new Date(bar.target).toLocaleString();
 
   return (
     <aside className="sf-campaign-bar" data-phase={phase} aria-label={campaign.name}>
       <p className="sf-campaign-bar__inner">
         <span className="sf-campaign-bar__name">{campaign.name}</span>
         {live && <span className="sf-campaign-bar__live">Live</span>}
-        <span className="sf-campaign-bar__label">{live ? "ends in" : "starts in"}</span>
-        <time
-          className="sf-campaign-bar__clock"
-          dateTime={target}
-          role="timer"
-          aria-label={`${live ? "Ends" : "Starts"} ${when}`}
-        >
-          {clockText(target, now)}
-        </time>
+        <span className="sf-campaign-bar__label">{bar.label}</span>
+        {bar.clock !== null && (
+          <time
+            className="sf-campaign-bar__clock"
+            dateTime={bar.target}
+            role="timer"
+            aria-label={`${live ? "Ends" : "Starts"} ${when}`}
+          >
+            {bar.clock}
+          </time>
+        )}
       </p>
     </aside>
   );
