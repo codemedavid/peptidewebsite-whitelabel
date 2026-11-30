@@ -53,6 +53,7 @@ import { AdminSiteBuilder } from "./site-builder/AdminSiteBuilder";
 import { AdminBannerSettings } from "./AdminBannerSettings";
 import { isAdminViewVisible, isAdminModuleLocked } from "../visibility";
 import { AdminUpgrade } from "./AdminUpgrade";
+import { AdminUnlocks } from "./AdminUnlocks";
 import { TrialBanner } from "./TrialBanner";
 import { SubscriptionBanner } from "./SubscriptionBanner";
 import { TrialPlansScreen } from "./TrialPlansScreen";
@@ -114,6 +115,7 @@ const VIEWS = [
   "timeline",
   "billing",
   "upgrade",
+  "unlock",
 ] as const;
 
 type View = (typeof VIEWS)[number];
@@ -146,6 +148,8 @@ export function AdminPage({
 }) {
   const { toast, toastMsg, setProducts } = useStore();
   const [view, setView] = useState<View>(initialView);
+  // The locked feature the owner tapped (dashboard card) — Unlock Features opens on it.
+  const [unlockKey, setUnlockKey] = useState<string | undefined>(undefined);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [viewingOrder, setViewingOrder] = useState<Order | null>(null);
   // The round whose dedicated dashboard is open. Same master-detail shape as
@@ -397,6 +401,9 @@ export function AdminPage({
   if (activeView === "promo") return <AdminPromoCodes brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "pay") return <AdminPaymentMethods brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "notify") return <AdminOrderNotifications brand={brand} onBack={() => setView("dashboard")} />;
+  if (activeView === "unlock") {
+    return <AdminUnlocks initialKey={unlockKey} onBack={() => { setUnlockKey(undefined); setView("dashboard"); }} />;
+  }
   if (activeView === "billing") return <AdminBilling brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "notice") return <AdminNoticeModal brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "store-status") return <AdminStoreStatus brand={brand} onBack={() => setView("dashboard")} />;
@@ -568,6 +575,14 @@ export function AdminPage({
               setEditingProduct(null);
               setView("add-product");
             }}
+            onUnlockFeature={
+              actor.kind === "owner"
+                ? (key) => {
+                    setUnlockKey(key);
+                    setView("unlock");
+                  }
+                : undefined
+            }
           />
         )}
       </AdminShell>

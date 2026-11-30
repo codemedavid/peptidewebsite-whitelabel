@@ -11,11 +11,15 @@ import { formatPesos } from "@/lib/admin/plans";
 import {
   decideUpgradeRequestAction,
   type UpgradeRequestRow,
+  type UnlockTenantOption,
 } from "@/actions/admin-upgrades";
 
-type Props = { initial: UpgradeRequestRow[]; loadError?: string };
+import { FeatureSettingsPanel } from "./FeatureSettingsPanel";
+import type { UnlockSettings } from "@/lib/features/unlock-pricing";
 
-export function UpgradeRequestsManager({ initial, loadError }: Props) {
+type Props = { initial: UpgradeRequestRow[]; loadError?: string; settings: UnlockSettings; tenants: UnlockTenantOption[] };
+
+export function UpgradeRequestsManager({ initial, loadError, settings, tenants }: Props) {
   const { showToast } = useAdminUI();
   const [rows, setRows] = useState<UpgradeRequestRow[]>(initial);
   const [pending, startTransition] = useTransition();
@@ -24,8 +28,10 @@ export function UpgradeRequestsManager({ initial, loadError }: Props) {
     startTransition(async () => {
       const res = await decideUpgradeRequestAction(id, decision);
       if ("error" in res) return showToast(res.error);
+      const row = rows.find((r) => r.id === id);
       setRows((rs) => rs.map((r) => (r.id === id ? { ...r, status: decision } : r)));
-      showToast(decision === "approved" ? "Upgrade approved. Store is on Business." : "Request rejected.");
+      if (decision === "rejected") return showToast("Request rejected.");
+      showToast(row?.isFeatureUnlock ? `Approved. ${row.target.replace(/^Unlock: /, "")} is now on for ${row.tenantName}.` : "Upgrade approved. Store is on Business.");
     });
   }
 
@@ -38,8 +44,8 @@ export function UpgradeRequestsManager({ initial, loadError }: Props) {
         <div>
           <h1 className="page-title">Upgrade Requests</h1>
           <p className="page-sub">
-            Trial stores that paid for Business and are waiting for confirmation. Approving flips
-            the plan and reactivates the storefront immediately.
+            Stores that paid for Business or for a single feature unlock. Approving a plan upgrade
+            flips the plan; approving an unlock switches that feature on for the store right away.
           </p>
         </div>
         <span className="badge badge-warn">{open.length} pending</span>
@@ -79,7 +85,7 @@ export function UpgradeRequestsManager({ initial, loadError }: Props) {
                           <b>{r.tenantName}</b> <span className="mono">{r.tenantSlug}</span>
                         </td>
                         <td>
-                          {r.fromPlan} → {r.toPlan}
+                          {r.isFeatureUnlock ? <b>{r.target}</b> : `${r.fromPlan} → ${r.toPlan}`}
                         </td>
                         <td>{formatPesos(r.amountCents)}</td>
                         <td>{r.creditCents > 0 ? `− ${formatPesos(r.creditCents)}` : "—"}</td>
@@ -126,6 +132,8 @@ export function UpgradeRequestsManager({ initial, loadError }: Props) {
             </div>
           ),
       )}
+
+      <FeatureSettingsPanel initial={settings} tenants={tenants} />
 
       {rows.length === 0 && !loadError && (
         <div className="card">

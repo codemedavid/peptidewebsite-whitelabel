@@ -101,6 +101,8 @@ const PAGE_TOGGLE: Record<string, (b: Brand) => boolean> = {
 // storefront page is toggled off in the super admin, its manager is hidden
 // too so operators don't curate content that nobody can see.
 const ADMIN_VIEW_TOGGLE: Record<string, (b: Brand) => boolean> = {
+  // Paid add-ons: hidden everywhere while the operator's master switch is off.
+  unlock: (b) => b.unlocksEnabled === true,
   faq: (b) => b.showPageFAQ !== false,
   // Lab Results (COA) + Protocols managers. Server-derived: page.tsx projects
   // resolveEntitledPage(entitlement, ownerToggle) onto showPageCOA /

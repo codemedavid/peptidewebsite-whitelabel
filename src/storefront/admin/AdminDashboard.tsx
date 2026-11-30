@@ -1,5 +1,6 @@
 "use client";
 
+import { UnlockSuggestionsPanel } from "./AdminUnlocks";
 import { isForeignCurrencyOrder } from "@/lib/storefront/markets";
 import { useEffect, useMemo, useState } from "react";
 import type { Brand, Order } from "../types";
@@ -150,6 +151,7 @@ export function AdminDashboard({
   canGroupBuys = false,
   onOpenGroupBuyJoins,
   onOpenGroupBuyRound,
+  onUnlockFeature,
 }: {
   brand: Brand;
   caps: DashboardCaps;
@@ -165,6 +167,8 @@ export function AdminDashboard({
   onOpenGroupBuyJoins?: () => void;
   /** One round's own dashboard. */
   onOpenGroupBuyRound?: (gb: GroupBuy) => void;
+  /** Owner only: opens Unlock Features on one locked feature. Absent for staff. */
+  onUnlockFeature?: (key: string) => void;
 }) {
   const { products, categories } = useStore();
   const gb = useGroupBuyPanel({ enabled: canGroupBuys, products, showMoney: caps.analytics });
@@ -487,6 +491,10 @@ export function AdminDashboard({
                 ))}
               </ul>
             </section>
+          )}
+
+          {onUnlockFeature && (
+            <UnlockSuggestionsPanel onUnlock={onUnlockFeature} onSeeAll={() => onOpen("unlock")} />
           )}
 
           {brand.featureSpotlight && (

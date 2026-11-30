@@ -6,6 +6,8 @@ import { RADIUS, SPACE } from "@/theme/tokens";
 import { AppText } from "@/ui/primitives";
 import { LivePulse } from "./LivePulse";
 import { useLive } from "./useLive";
+import { LiveTeaserStrip, isLockedLive } from "./LiveTeaser";
+import { useSignedIn } from "@/auth/SessionProvider";
 
 const HOME_POLL_MS = 20_000;
 
@@ -16,9 +18,11 @@ const HOME_POLL_MS = 20_000;
  */
 export function LiveStrip() {
   const t = useTheme();
+  const { scope } = useSignedIn();
   const q = useLive(HOME_POLL_MS);
   const data = q.data;
   if (!data) return null; // first load / error: Home has enough else to show
+  if (isLockedLive(data)) return <LiveTeaserStrip data={data} scope={scope} />;
 
   const live = data.total > 0;
   const checkout = data.stages.checkout;

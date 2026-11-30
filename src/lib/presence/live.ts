@@ -14,6 +14,29 @@ import type {
 } from "@/lib/mobile/contract";
 
 /** How often an open page / foreground app checks in. */
+import { FEATURES } from "@/lib/features/catalog";
+
+/**
+ * Who gets Live view: the app-exclusive add-on, OR Sales Analytics (which
+ * shipped with it first, so those stores keep it). The ONE gate for the
+ * heartbeats (web + app) and the app's Live screen.
+ */
+export function liveViewEntitled(has: (key: string) => boolean): boolean {
+  return has(FEATURES.MOBILE_LIVE_VIEW) || has(FEATURES.STORE_SALES_ANALYTICS);
+}
+
+/**
+ * The sneak peek a store without Live view gets: the real counts (that's the
+ * hook) with every identifying detail removed. Never send `visitors`/`places`
+ * to a locked store; the app only blurs placeholder rows.
+ */
+export function lockLiveResponse<T extends { visitors: unknown[]; places: unknown[]; more: number }>(
+  full: T,
+  lock: { priceCents: number; pending: boolean },
+): T & { locked: { priceCents: number; pending: boolean } } {
+  return { ...full, visitors: [], places: [], more: 0, locked: { ...lock } };
+}
+
 export const HEARTBEAT_MS = 30_000;
 /** Two missed beats plus slack before a visitor drops off the live view. */
 export const LIVE_WINDOW_MS = 75_000;

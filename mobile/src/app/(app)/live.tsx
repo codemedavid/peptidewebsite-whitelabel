@@ -7,6 +7,7 @@ import { useNow, useReducedMotion } from "@/features/community/hooks/useMotion";
 import { LivePulse } from "@/features/live/LivePulse";
 import { shortAgo, STAGE_META } from "@/features/live/stage";
 import { useLive } from "@/features/live/useLive";
+import { LiveTeaserPage, isLockedLive } from "@/features/live/LiveTeaser";
 import { VisitorRow } from "@/features/live/VisitorRow";
 import { useTheme } from "@/theme/ThemeProvider";
 import { RADIUS, SPACE } from "@/theme/tokens";
@@ -136,12 +137,23 @@ export default function LiveScreen() {
   const q = useLive(LIVE_POLL_MS);
   const now = useNow(1_000);
 
-  if (!me.can.analytics) {
+  if (!(me.can.liveView ?? me.can.analytics) && isLockedLive(q.data)) {
+    return (
+      <ScrollView contentContainerStyle={styles.page}>
+        <LiveTeaserPage data={q.data} />
+      </ScrollView>
+    );
+  }
+  if (!(me.can.liveView ?? me.can.analytics) && me.actor.kind === "owner" && q.isPending) {
+    return <SkeletonList />;
+  }
+  if (!(me.can.liveView ?? me.can.analytics)) {
+    // Not offered right now (add-ons switched off, hidden, or no price): no upsell.
     return (
       <EmptyState
         icon="radio-outline"
         title="Live visitors aren't on for this account"
-        body="They come with the store's Sales Insights plan and the owner's permission."
+        body="Ask the store owner or the platform team about Live view."
       />
     );
   }

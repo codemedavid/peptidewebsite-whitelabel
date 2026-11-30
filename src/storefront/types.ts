@@ -718,6 +718,8 @@ export type Brand = {
   // Operator-flagged "new feature" advertised on the trial dashboard as a
   // Business exclusive (pickFeatureSpotlight). Absent → no spotlight strip.
   featureSpotlight?: FeatureSpotlight;
+  /** Paid add-ons program is ON (Super Admin → Upgrades). Gates the Unlock Features menu item. */
+  unlocksEnabled?: boolean;
 
   // ── Subscription duration (server-projected, page.tsx) ─────────────────────
   // JSON-safe paid-subscription window for the store-admin countdown banner.

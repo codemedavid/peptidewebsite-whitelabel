@@ -13,6 +13,7 @@ import * as media from "@/actions/media";
 import * as subscriptionPayments from "@/actions/subscription-payments";
 import * as storefrontExport from "@/actions/storefront-export";
 import * as upgrade from "@/actions/upgrade";
+import * as featureUnlock from "@/actions/feature-unlock";
 import * as storefrontGate from "@/actions/storefront-gate";
 import * as customerAccounts from "@/actions/customer-accounts";
 import * as promoEngine from "@/actions/promo-engine";
@@ -178,6 +179,10 @@ export const BRIDGED_ACTIONS: Readonly<Record<string, AnyAction>> = Object.freez
   getUpgradeContextAction: upgrade.getUpgradeContextAction,
   downgradeToStarterAction: upgrade.downgradeToStarterAction,
   submitUpgradeRequestAction: upgrade.submitUpgradeRequestAction,
+
+  // actions/feature-unlock.ts (owner buys one locked add-on; operator approves)
+  getUnlockContextAction: featureUnlock.getUnlockContextAction,
+  submitFeatureUnlockAction: featureUnlock.submitFeatureUnlockAction,
 
   // actions/storefront-gate.ts (owner's Access Code panel)
   getGateSettingsAction: storefrontGate.getGateSettingsAction,

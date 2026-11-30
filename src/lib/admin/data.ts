@@ -1,4 +1,5 @@
 import "server-only";
+import { parseUnlockTarget } from "@/lib/features/unlock-pricing";
 import { gbPaymentModeFor, type GbPaymentMode } from "@/lib/storefront/gb-payment-mode";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db/prisma";
@@ -805,7 +806,7 @@ const _cachedAttentionQueue = unstable_cache(
           items: rows.map((r) => ({
             id: r.id,
             title: r.tenant.name,
-            detail: `Upgrade to ${planMeta(r.toPlan).label}${r.amountCents > 0 ? ` · ${pesoLabel(r.amountCents)}` : ""}`,
+            detail: `${upgradeTargetLabel(r.toPlan)}${r.amountCents > 0 ? ` · ${pesoLabel(r.amountCents)}` : ""}`,
             href: "/upgrades",
             at: r.createdAt.toISOString(),
           })),
@@ -1375,4 +1376,12 @@ function demoAudit(row: AdminTenantRow): ActivityItem[] {
     { icon: "Card", text: "Subscription renewed", time: "5d ago" },
     { icon: "TrendUp", text: "Plan upgraded", time: "12d ago" },
   ];
+}
+
+/** "Upgrade to Business" for a plan request, "Unlock: Reviews" for a feature unlock. */
+function upgradeTargetLabel(toPlan: string): string {
+  const t = parseUnlockTarget(toPlan);
+  if (t.kind === "feature") return `Unlock: ${t.label}`;
+  if (t.kind === "unknown-feature") return "Unlock: unknown feature";
+  return `Upgrade to ${planMeta(t.plan).label}`;
 }

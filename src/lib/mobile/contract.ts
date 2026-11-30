@@ -226,6 +226,8 @@ export type MeResponse = {
     inventory: boolean;
     storeStatus: boolean;
     analytics: boolean;
+    /** Live view (app-exclusive add-on, or included with Sales Analytics). Absent on older servers = use `analytics`. */
+    liveView?: boolean;
   };
   /** The rest of the admin, on the website — only modules this account holds. */
   webModules: WebModuleLink[];
@@ -1707,4 +1709,10 @@ export type LiveResponse = {
   /** Distinct visitors seen in the last 24 hours. */
   last24h: number;
   asOf: string;
+  /**
+   * Set when the store does NOT have Live view: the app shows a blurred
+   * sneak peek. Only the real TOTALS are sent; who/where/what is stripped
+   * server-side (visitors, places empty). Absent = full Live view.
+   */
+  locked?: { priceCents: number; pending: boolean };
 };

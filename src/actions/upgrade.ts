@@ -23,6 +23,10 @@ import { starterCombo } from "@/lib/trial/starter-downgrade";
 import { planConfigPriceCents } from "@/lib/platform/plan-config";
 import type { Prisma } from "@prisma/client";
 
+/** Feature unlocks share the UpgradeRequest table (toPlan "feature:<key>", actions/feature-unlock.ts);
+ *  they must never count as an in-flight PLAN upgrade. */
+const PLAN_REQUESTS_ONLY = { NOT: { toPlan: { startsWith: "feature:" } } } as const;
+
 export type UpgradeContext = {
   quote: UpgradeQuote;
   methods: PackagePaymentMethod[];
@@ -47,7 +51,7 @@ export async function getUpgradeContextAction(): Promise<UpgradeContext | { erro
   if (!isDemoMode()) {
     try {
       pendingRequest =
-        (await prisma.upgradeRequest.count({ where: { tenantId, status: "pending" } })) > 0;
+        (await prisma.upgradeRequest.count({ where: { tenantId, status: "pending", ...PLAN_REQUESTS_ONLY } })) > 0;
     } catch {
       pendingRequest = false; // table not pushed yet — the submit path reports it
     }
@@ -155,7 +159,7 @@ export async function submitUpgradeRequestAction(input: {
   if (!tenant) return { error: "Store not found." };
 
   try {
-    const open = await prisma.upgradeRequest.count({ where: { tenantId, status: "pending" } });
+    const open = await prisma.upgradeRequest.count({ where: { tenantId, status: "pending", ...PLAN_REQUESTS_ONLY } });
     if (open > 0) {
       return { error: "Your upgrade is already being reviewed. We'll activate it shortly." };
     }

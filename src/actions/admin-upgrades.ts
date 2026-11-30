@@ -17,6 +17,18 @@ import {
   normalizeUpgradeStatus,
   type UpgradeRequestStatus,
 } from "@/lib/trial/upgrade-request";
+import { Prisma } from "@prisma/client";
+import { saveDemoPlatformSetting } from "@/lib/demo/fixtures";
+import { platformSettingTag } from "@/lib/platform/platform-setting-cache";
+import { planFeatureSet } from "@/lib/features/catalog";
+import { applyFeatureWrites } from "@/lib/tenant/feature-write";
+import {
+  UNLOCK_PRICES_KEY,
+  normalizeUnlockSettings,
+  parseUnlockTarget,
+  type UnlockSettings,
+} from "@/lib/features/unlock-pricing";
+import { getUnlockSettings, UNLOCK_SETTINGS_TAG } from "@/lib/features/unlock-offers-server";
 
 export type UpgradeRequestRow = {
   id: string;
@@ -24,6 +36,9 @@ export type UpgradeRequestRow = {
   tenantSlug: string;
   fromPlan: string;
   toPlan: string;
+  /** Human label for what was bought: the plan key, or the unlocked feature's name. */
+  target: string;
+  isFeatureUnlock: boolean;
   status: UpgradeRequestStatus;
   amountCents: number;
   creditCents: number;
@@ -50,6 +65,7 @@ export async function listUpgradeRequestsAction(): Promise<
         tenantSlug: r.tenant.slug,
         fromPlan: r.fromPlan,
         toPlan: r.toPlan,
+        ...targetLabel(r.toPlan),
         status: normalizeUpgradeStatus(r.status),
         amountCents: r.amountCents,
         creditCents: r.creditCents,
@@ -61,6 +77,13 @@ export async function listUpgradeRequestsAction(): Promise<
   } catch {
     return { error: "Upgrade requests aren't available yet. Run db:push to add the table." };
   }
+}
+
+function targetLabel(toPlan: string): { target: string; isFeatureUnlock: boolean } {
+  const t = parseUnlockTarget(toPlan);
+  if (t.kind === "plan") return { target: t.plan, isFeatureUnlock: false };
+  if (t.kind === "feature") return { target: `Unlock: ${t.label}`, isFeatureUnlock: true };
+  return { target: `Unknown feature (${t.raw})`, isFeatureUnlock: true };
 }
 
 export async function decideUpgradeRequestAction(
@@ -79,6 +102,11 @@ export async function decideUpgradeRequestAction(
   // inside the transaction below — this read is only here to fail fast/readably.
   if (!canTransitionUpgrade(normalizeUpgradeStatus(request.status), decision)) {
     return { error: "This request has already been decided." };
+  }
+
+  const target = parseUnlockTarget(request.toPlan);
+  if (target.kind !== "plan") {
+    return decideFeatureUnlock(request.id, request.tenant, request.fromPlan, target, decision);
   }
 
   // Resolve the target plan before opening the transaction (read-only), so a bad
@@ -124,5 +152,98 @@ export async function decideUpgradeRequestAction(
   revalidatePath("/admin");
   revalidatePath("/admin/upgrades");
   revalidatePath("/admin/tenants");
+  return { ok: true };
+}
+
+/**
+ * A feature unlock ("feature:<key>"). Approval flips the request (guarded on it
+ * still being pending, so two clicks can't both apply), THEN grants the feature
+ * through the one shared feature writer. If the grant fails the request goes
+ * back to pending so the operator can retry — never "approved but not granted".
+ */
+async function decideFeatureUnlock(
+  id: string,
+  tenant: { id: string; slug: string },
+  fromPlan: string,
+  target: ReturnType<typeof parseUnlockTarget>,
+  decision: "approved" | "rejected",
+): Promise<{ ok: true } | { error: string }> {
+  if (decision === "approved" && target.kind !== "feature") {
+    return { error: "This request names a feature that no longer exists. Reject it instead." };
+  }
+  const flip = await prisma.upgradeRequest.updateMany({
+    where: { id, status: "pending" },
+    data: { status: decision },
+  });
+  if (flip.count === 0) return { error: "This request has already been decided." };
+
+  if (decision === "approved" && target.kind === "feature") {
+    try {
+      // The plan may have changed since the request was filed: decide against today's plan.
+      const current = await prisma.tenant.findUnique({ where: { id: tenant.id }, select: { plan: { select: { key: true } } } });
+      const planKey = current?.plan.key ?? fromPlan;
+      await applyFeatureWrites(tenant.id, [
+        { key: target.key, enabled: true, matchesPlanDefault: planFeatureSet(planKey).has(target.key) },
+      ]);
+    } catch (e) {
+      await prisma.upgradeRequest.updateMany({ where: { id }, data: { status: "pending" } });
+      return { error: e instanceof Error ? e.message : "Couldn't switch the feature on. Try again." };
+    }
+  }
+
+  revalidateTenant(tenant.id, tenant.slug);
+  revalidateTag(`tenant:${tenant.id}:entitlements`);
+  revalidateTag(`tenant:${tenant.id}:unlock-ai`);
+  revalidatePath("/admin/upgrades");
+  return { ok: true };
+}
+
+// ── Feature unlock prices (Super Admin → Upgrades) ──────────────────────────
+
+export async function getUnlockSettingsAction(): Promise<UnlockSettings> {
+  await requirePlatformUser();
+  return getUnlockSettings();
+}
+
+export type UnlockTenantOption = { id: string; name: string; slug: string };
+
+/** Every store, for the "Only selected stores" picker. */
+export async function listUnlockTenantsAction(): Promise<UnlockTenantOption[]> {
+  await requirePlatformUser();
+  if (isDemoMode()) return [];
+  try {
+    return await prisma.tenant.findMany({ select: { id: true, name: true, slug: true }, orderBy: { name: "asc" } });
+  } catch {
+    return [];
+  }
+}
+
+/** Saves prices AND the retail / group buy / both audience in one row. */
+export async function saveUnlockSettingsAction(input: UnlockSettings): Promise<{ ok: true } | { error: string }> {
+  await requirePlatformUser();
+  const value = normalizeUnlockSettings({
+    enabled: input?.enabled,
+    rollout: input?.rollout,
+    tenantIds: input?.tenantIds,
+    prices: input?.prices,
+    audience: input?.audience,
+    visible: input?.visible,
+  });
+  if (isDemoMode()) {
+    saveDemoPlatformSetting(UNLOCK_PRICES_KEY, value);
+  } else {
+    try {
+      await prisma.platformSetting.upsert({
+        where: { key: UNLOCK_PRICES_KEY },
+        update: { value: value as Prisma.InputJsonValue },
+        create: { key: UNLOCK_PRICES_KEY, value: value as Prisma.InputJsonValue },
+      });
+    } catch {
+      return { error: "Couldn't save the feature settings right now." };
+    }
+  }
+  revalidateTag(platformSettingTag(UNLOCK_PRICES_KEY));
+  revalidateTag(UNLOCK_SETTINGS_TAG);
+  revalidatePath("/admin/upgrades");
   return { ok: true };
 }

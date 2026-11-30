@@ -1,6 +1,4 @@
 import { isDemoMode } from "@/lib/demo/fixtures";
-import { FEATURES } from "@/lib/features/catalog";
-import { hasFeature } from "@/lib/features/entitlements";
 import { parsePresenceBeat, readGeo } from "@/lib/presence/live";
 import { recordPresence } from "@/lib/presence/live.server";
 import { clientIp, rateLimit } from "@/lib/security/rate-limit";
@@ -45,7 +43,8 @@ export async function POST(req: Request) {
     const beat = parsePresenceBeat(body, { requireVisitorId: true });
     if (!beat?.visitorId) return empty(400);
 
-    if (!(await hasFeature(tenantId, FEATURES.STORE_SALES_ANALYTICS))) return empty(204);
+    // Recorded for EVERY store (anonymous): entitled stores see who, locked
+    // stores get the real totals as a blurred sneak peek (api/mobile/v1/live).
 
     await recordPresence(tenantId, {
       visitorId: `w-${beat.visitorId}`,

@@ -148,7 +148,8 @@ export default function Home() {
 
         <PlanBanner />
 
-        {me.can.analytics ? <LiveStrip /> : null}
+        {/* Live view, or (owners) its sneak peek: LiveStrip renders nothing when neither applies. */}
+        {(me.can.liveView ?? me.can.analytics) || me.actor.kind === "owner" ? <LiveStrip /> : null}
 
         {me.can.analytics ? (
           sales.isError && !sales.data ? (

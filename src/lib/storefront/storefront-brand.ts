@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getUnlockSettings } from "@/lib/features/unlock-offers-server";
+import { unlocksOpenFor } from "@/lib/features/unlock-pricing";
 import { unstable_cache } from "next/cache";
 import { normalizeReconPage, normalizeReconVideos } from "@/lib/storefront/recon-videos";
 import { normalizeNeedleChoice } from "@/lib/storefront/needle-choice";
@@ -786,6 +788,7 @@ export async function loadStorefrontBrand(
       if (has(key as FeatureKey)) spotlightEntitled.add(key);
     }
   }
+  brand.unlocksEnabled = unlocksOpenFor(await getUnlockSettings(), tenantId);
   brand.featureSpotlight = pickFeatureSpotlight(
     registry.newKeys,
     (key) => spotlightEntitled.has(key),

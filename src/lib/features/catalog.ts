@@ -134,6 +134,11 @@ export const FEATURES = {
   // team writes a promo or event and pushes it to app customers who OPTED IN.
   // Operator-grantable, default OFF; inert unless the customer app is open.
   MOBILE_PROMO_PUSH: "mobile.promo_push",
+  // Pepweb app Live view (lib/presence): the store team sees who is on the
+  // website / app right now, what they are looking at and who is at checkout.
+  // APP EXCLUSIVE: there is no website admin screen for it. Sold on its own;
+  // stores with Sales Analytics keep getting it too (liveViewEntitled).
+  MOBILE_LIVE_VIEW: "mobile.live_view",
   // Sales Analytics internals. Each key toggles one slice of the store-admin
   // Sales Analytics view; all of them are inert while the module itself
   // (STORE_SALES_ANALYTICS) is off. They sit in every plan ceiling (default ON)
@@ -479,6 +484,8 @@ export const OPERATOR_GRANTABLE: ReadonlySet<FeatureKey> = new Set([
   FEATURES.MOBILE_TRACKER_GUIDE_IMPORT,
   // Pepweb app promo & event pushes. Default OFF; customers still have to opt in.
   FEATURES.MOBILE_PROMO_PUSH,
+  // Live view (app exclusive). Default OFF; Sales Analytics stores have it anyway.
+  FEATURES.MOBILE_LIVE_VIEW,
 ]);
 
 /** Legacy plan keys → current tier keys (kept so older fixtures keep resolving). */
@@ -565,6 +572,7 @@ export const FEATURE_META: Record<FeatureKey, FeatureMeta> = {
   [FEATURES.MOBILE_SHOP]: { label: "App shopping", description: "Customers sign in to the Pepweb app with their storefront account to browse, order and track their orders. Same checkout and rules as the website. Operator-grantable, default OFF. Chats need App community.", group: "Ecommerce" },
   [FEATURES.MOBILE_COMMUNITY]: { label: "App community", description: "Customers sign in to the Pepweb app with their storefront account and, once the store owner approves them, chat with the store and other members in channels, topics and DMs, and see product drops. Moderated from the app by the owner and staff with the Community module. Operator-grantable, default OFF. Revoking signs every customer out of the app.", group: "Ecommerce" },
   [FEATURES.MOBILE_TRACKER]: { label: "App peptide tracker", description: "A Tracker tab in the Pepweb app: signed-in customers log doses, protocols, vials and daily check-ins, with reminders and injection-site rotation, synced to their account. Tracking only. It never suggests doses. Store owners cannot see anyone's tracker. Needs App shopping or App community. Operator-grantable, default OFF; revoking hides the tab and keeps the data.", group: "Ecommerce" },
+  [FEATURES.MOBILE_LIVE_VIEW]: { label: "Live view (app)", description: "App exclusive. See who is on your website and app right now, what they are looking at and who is at checkout. Also included with Sales Analytics.", group: "Ecommerce" },
   [FEATURES.MOBILE_PROMO_PUSH]: { label: "App promo notifications", description: "The store team can send a promo or event notification (titled with the store's name) to app customers who turned on \"Promos & events\". Opt-in only, as the App Store requires; at most 3 a day. Needs App shopping or App community. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.MOBILE_TRACKER_GUIDE_IMPORT]: { label: "Tracker: copy from store guide", description: "Lets customers copy one of the store's Protocols into an editable tracker draft (they confirm every number). Needs App peptide tracker and Protocols. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_STAFF_ACCOUNTS]: { label: "Staff Accounts", description: "Owner-managed staff sub-accounts with per-module permissions in the store admin. Included with Business and Automated plans; operator-grantable on Starter. Off hides the Staff Accounts manager and blocks staff sign-in and management.", group: "Ecommerce" },

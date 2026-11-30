@@ -113,7 +113,8 @@ export default async function StorefrontLayout({
   const gateHeartbeat = gateDecision.status === "unlocked" ? <GateHeartbeat /> : null;
   // "Live now" for the owner's app — only on plans that can see it (Sales
   // Analytics), so other stores' visitors send no heartbeats at all.
-  const presenceBeacon = (await hasFeature(tenantId, FEATURES.STORE_SALES_ANALYTICS)) ? <PresenceBeacon /> : null;
+  // Every store beats (anonymous): Live view shows who, locked stores get a sneak peek.
+  const presenceBeacon = <PresenceBeacon />;
 
   // ── Members-only sign-in wall ───────────────────────────────────────────────
   // Checked after the access code, so a store running both asks for the code

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { liveViewEntitled } from "@/lib/presence/live";
 import { unstable_cache } from "next/cache";
 import { brandPaletteFromBranding } from "@/lib/theme/resolve-css-vars";
 import { appStorefrontOrigin } from "@/lib/mobile/storefront-origin";
@@ -131,6 +132,11 @@ export function mobileCan(ctx: MobileContext): MeResponse["can"] {
       allowed("analytics") &&
       ctx.tenant.has(FEATURES.STORE_SALES_ANALYTICS) &&
       config.showAdminAnalytics !== false,
+    // Live view: its own app-exclusive add-on (or Sales Analytics), same staff grant.
+    liveView:
+      allowed("analytics") &&
+      (ctx.tenant.has(FEATURES.MOBILE_LIVE_VIEW) ||
+        (liveViewEntitled((k) => ctx.tenant.has(k as never)) && config.showAdminAnalytics !== false)),
   };
 }
 
@@ -140,6 +146,7 @@ const NO_ADMIN: MeResponse["can"] = {
   inventory: false,
   storeStatus: false,
   analytics: false,
+  liveView: false,
 };
 
 /** GET /me for either kind of phone: the app picks its tab set from `mode`. */

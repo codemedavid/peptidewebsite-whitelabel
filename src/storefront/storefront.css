@@ -11738,3 +11738,114 @@
 @media (prefers-reduced-motion: reduce) {
   .sf-root .hero[data-variant="wellness"] .hero__leaf { display: none; }
 }
+
+/* ── Unlock Features (locked add-ons, lib/features/unlock-offers) ─────────── */
+.sf-root .adm-unlock__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.sf-root .adm-unlock-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--brand-surface);
+  border: var(--brand-border-width) solid var(--adm-line, var(--brand-border));
+  border-radius: 16px;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.sf-root .adm-unlock-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--brand-text) 10%, transparent);
+}
+.sf-root .adm-unlock-card__preview {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--brand-accent) 10%, var(--brand-surface));
+}
+.sf-root .adm-unlock-card--compact .adm-unlock-card__preview { height: 72px; }
+.sf-root .adm-unlock-card__lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  text-shadow: 0 2px 8px color-mix(in srgb, var(--brand-text) 25%, transparent);
+}
+.sf-root .adm-unlock-card__body { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; flex: 1; }
+.sf-root .adm-unlock-card__body .adm-btn { margin-top: auto; }
+.sf-root .adm-unlock-card__title { margin: 0; font-family: var(--brand-heading-font); font-size: 16px; color: var(--brand-text); }
+.sf-root .adm-unlock-card__reason { margin: 0; font-size: 13px; line-height: 1.45; color: var(--brand-text-muted); }
+.sf-root .adm-unlock-card--compact .adm-unlock-card__reason {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sf-root .adm-unlock-card__fit {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand-accent);
+  background: color-mix(in srgb, var(--brand-accent) 14%, transparent);
+}
+
+/* The blurred glimpse: shapes only, softened so the feature reads as "locked". */
+.sf-root .adm-unlock-mock {
+  position: absolute;
+  inset: 14px;
+  display: flex;
+  gap: 6px;
+  filter: blur(3px);
+  opacity: 0.75;
+}
+.sf-root .adm-unlock-mock span { background: color-mix(in srgb, var(--brand-accent) 45%, var(--brand-surface)); border-radius: 6px; }
+.sf-root .adm-unlock-mock--chart { align-items: flex-end; }
+.sf-root .adm-unlock-mock--chart span { flex: 1; }
+.sf-root .adm-unlock-mock--list { flex-direction: column; }
+.sf-root .adm-unlock-mock--list span { height: 12px; }
+.sf-root .adm-unlock-mock--list span:nth-child(even) { width: 70%; }
+.sf-root .adm-unlock-mock--calendar { display: grid; grid-template-columns: repeat(7, 1fr); }
+.sf-root .adm-unlock-mock--calendar span { opacity: 0.45; }
+.sf-root .adm-unlock-mock--calendar span.is-on { opacity: 1; }
+.sf-root .adm-unlock-mock--chat { flex-direction: column; }
+.sf-root .adm-unlock-mock--chat span { height: 16px; width: 60%; }
+.sf-root .adm-unlock-mock--chat span.is-me { align-self: flex-end; background: var(--brand-accent); }
+.sf-root .adm-unlock-mock--badge { align-items: center; justify-content: center; }
+.sf-root .adm-unlock-mock--badge span { width: 38%; height: 28px; border-radius: 999px; }
+
+.sf-root .adm-unlock-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sf-root .adm-unlock-panel__all {
+  border: 0;
+  background: none;
+  color: var(--brand-accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sf-root .adm-unlock-panel__all:focus-visible,
+.sf-root .adm-unlock-card .adm-btn:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.sf-root .adm-unlock-panel__list { display: flex; flex-direction: column; gap: 12px; }
+
+.sf-root .adm-unlock__done { display: flex; flex-direction: column; gap: 12px; }
+.sf-root .adm-unlock__message {
+  width: 100%;
+  padding: 12px;
+  border: var(--brand-border-width) solid var(--brand-border);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--brand-text);
+  background: var(--brand-background);
+  resize: vertical;
+}
+.sf-root .adm-unlock__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.sf-root .adm-unlock__actions .adm-btn { text-decoration: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-root .adm-unlock-card { transition: none; }
+  .sf-root .adm-unlock-card:hover { transform: none; }
+}

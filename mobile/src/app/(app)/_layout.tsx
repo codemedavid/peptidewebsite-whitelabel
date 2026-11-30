@@ -141,6 +141,7 @@ export default function AppLayout() {
         <Stack.Screen name="manage/billing" />
         <Stack.Screen name="manage/export" />
         <Stack.Screen name="manage/upgrade" />
+        <Stack.Screen name="manage/unlock" />
         {/* The store as shoppers see it — the native shop, read-only. */}
         <Stack.Screen name="storefront" options={{ title: "Your store" }} />
         <Stack.Screen name="storefront-product/[id]" options={{ title: "" }} />

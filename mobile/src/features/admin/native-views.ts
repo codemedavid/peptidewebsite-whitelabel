@@ -56,4 +56,5 @@ export const NATIVE_VIEW_ROUTES: Record<string, string> = {
   billing: "/manage/billing",
   export: "/manage/export",
   upgrade: "/manage/upgrade",
+  unlock: "/manage/unlock",
 };

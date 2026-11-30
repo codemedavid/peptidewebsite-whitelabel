@@ -16,6 +16,10 @@ import {
 const MAX_LIVE_ROWS = 500;
 
 /** Upsert (or, on leave, drop) one visitor's heartbeat. One short transaction. */
+/** ~1 in 50 beats also sweeps rows past retention, so a store whose owner
+ *  never opens Live can't grow the table forever. */
+const PRUNE_CHANCE = 0.02;
+
 export async function recordPresence(
   tenantId: string,
   input: { visitorId: string; surface: LiveSurface; beat: PresenceBeat; customerId: string | null; geo: GeoPlace },
@@ -47,6 +51,9 @@ export async function recordPresence(
         ...(geo.country ? { country: geo.country } : {}),
       },
     });
+    if (Math.random() < PRUNE_CHANCE) {
+      await db.livePresence.deleteMany({ where: { lastSeenAt: { lt: new Date(Date.now() - RETAIN_MS) } } });
+    }
   });
 }
 
