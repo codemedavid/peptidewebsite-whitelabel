@@ -12,6 +12,8 @@ import {
   protocolMode,
   type ProtocolMode,
 } from "./rules";
+import { ImageField } from "../setup/ImageField";
+import { PROTOCOL_DETAIL_LIMITS, detailsDraft, detailsPayload, type DetailsDraft } from "./info-hub";
 import { Field } from "@/ui/inputs";
 
 const MODES: { key: ProtocolMode; label: string }[] = [
@@ -27,12 +29,16 @@ export function ProtocolEditor({
   initial,
   isNew,
   categories,
+  detailsEnabled = false,
   onCancel,
   onDone,
 }: {
   initial: Row;
   isNew: boolean;
   categories: string[];
+  /** FEATURES.STORE_PROTOCOL_DETAILS (brand.protocolDetailsEntitled). Off → the
+   *  saved detail fields ride along untouched via `...initial`. */
+  detailsEnabled?: boolean;
   onCancel: () => void;
   onDone: (row: Row) => void;
 }) {
@@ -46,6 +52,9 @@ export function ProtocolEditor({
   const [notes, setNotes] = useState(startNotes);
   const [storage, setStorage] = useState(str(initial.storage));
   const [images, setImages] = useState<string[]>(() => protocolImages(initial));
+  const [startDetails] = useState<DetailsDraft>(() => detailsDraft(initial));
+  const [details, setDetails] = useState<DetailsDraft>(startDetails);
+  const setDetail = (key: keyof DetailsDraft) => (value: string) => setDetails((d) => ({ ...d, [key]: value }));
 
   // A category saved before the list changed still shows (and stays) selected.
   const options = (category && !categories.includes(category) ? [category, ...categories] : categories).map((c) => ({ key: c, label: c }));
@@ -59,7 +68,8 @@ export function ProtocolEditor({
     duration !== str(initial.duration) ||
     notes !== startNotes ||
     storage !== str(initial.storage) ||
-    JSON.stringify(images) !== JSON.stringify(protocolImages(initial));
+    JSON.stringify(images) !== JSON.stringify(protocolImages(initial)) ||
+    JSON.stringify(details) !== JSON.stringify(startDetails);
 
   const gallery = (hint: string) => (
     <View style={{ gap: 8 }}>
@@ -89,6 +99,7 @@ export function ProtocolEditor({
           notes: notes.split("\n").filter(Boolean),
           storage,
           images,
+          ...(detailsEnabled ? detailsPayload(details) : {}),
         })
       }
     >
@@ -122,6 +133,51 @@ export function ProtocolEditor({
           </Section>
         </>
       )}
+
+      {detailsEnabled ? (
+        <Section
+          title="Product guide page"
+          hint="Shown on this protocol's own page (its share link): a photo, what it is, how to use it, precautions and storage. Leave any part blank to hide it."
+        >
+          <ImageField kind="storefront" label="Product photo" value={details.photo} onChange={(url) => setDetail("photo")(url)} />
+          <Field
+            label="Short description"
+            value={details.summary}
+            onChangeText={setDetail("summary")}
+            placeholder="e.g. Once-weekly support for appetite control"
+            maxLength={PROTOCOL_DETAIL_LIMITS.summary}
+          />
+          <Field
+            label="General information"
+            value={details.overview}
+            onChangeText={setDetail("overview")}
+            placeholder="What this product is and what it's for"
+            multiline
+            maxLength={PROTOCOL_DETAIL_LIMITS.overview}
+          />
+          <Field
+            label="How to use (one step per line)"
+            value={details.steps}
+            onChangeText={setDetail("steps")}
+            placeholder={"Wipe the vial top with alcohol\nDraw the dose\nInject into the belly area"}
+            multiline
+          />
+          <Field
+            label="Precautions / warnings (one per line)"
+            value={details.precautions}
+            onChangeText={setDetail("precautions")}
+            placeholder={"Not for pregnant or breastfeeding women\nStop use and consult a doctor if…"}
+            multiline
+          />
+          <Field
+            label="Storage after reconstitution"
+            value={details.storageAfter}
+            onChangeText={setDetail("storageAfter")}
+            placeholder="e.g. Keep refrigerated, use within 28 days"
+            maxLength={PROTOCOL_DETAIL_LIMITS.storageAfter}
+          />
+        </Section>
+      ) : null}
     </EditorSheet>
   );
 }

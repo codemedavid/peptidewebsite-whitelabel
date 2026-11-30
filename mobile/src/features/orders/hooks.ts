@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { OrderDetail, OrderFilterKey, OrderUpdateRequest } from "@contract";
+import type { OrderDetail, OrderEditRequest, OrderFilterKey, OrderUpdateRequest } from "@contract";
 import { ApiError } from "@/api/client";
 import { ordersApi, qk, type OrderListView } from "@/api/endpoints";
 import { useSignedIn } from "@/auth/SessionProvider";
@@ -79,4 +79,52 @@ export function useTrashOrder(id: string) {
     },
   });
   return { trash, restore };
+}
+
+/**
+ * The order editor's data, fetched fresh each time the editor opens and then
+ * FROZEN while it's open: a background refetch would remount the form and wipe
+ * the admin's unsaved edits. A stale copy is caught by the save's version check.
+ */
+export function useOrderEditView(id: string) {
+  const { scope } = useSignedIn();
+  return useQuery({
+    queryKey: qk.orderEdit(scope, id),
+    queryFn: () => ordersApi.editView(id),
+    enabled: !!id,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Save an order edit. NOT optimistic: on a confirmed order it moves stock. A
+ * 409 surfaces as OrderConflict carrying the latest order.
+ */
+export function useEditOrder(id: string) {
+  const { scope } = useSignedIn();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: OrderEditRequest) => {
+      try {
+        return await ordersApi.edit(id, body);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "conflict" && e.details.current) {
+          throw new OrderConflict(e.details.current as OrderDetail, e.message);
+        }
+        throw e;
+      }
+    },
+    onSuccess: (order) => qc.setQueryData(qk.order(scope, id), order),
+    onError: (e) => {
+      if (e instanceof OrderConflict) qc.setQueryData(qk.order(scope, id), e.current);
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: qk.ordersAll(scope) });
+      void qc.invalidateQueries({ queryKey: qk.dashboard(scope) });
+      void qc.invalidateQueries({ queryKey: qk.products(scope) });
+    },
+  });
 }

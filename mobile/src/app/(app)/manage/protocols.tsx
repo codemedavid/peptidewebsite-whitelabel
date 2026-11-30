@@ -164,6 +164,7 @@ function Editor({ brand }: { brand: AdminBrand }) {
           initial={editing.row}
           isNew={editing.index === null}
           categories={categories}
+          detailsEnabled={brand.protocolDetailsEntitled === true}
           onCancel={() => setEditing(null)}
           onDone={(row) => {
             const { index } = editing;

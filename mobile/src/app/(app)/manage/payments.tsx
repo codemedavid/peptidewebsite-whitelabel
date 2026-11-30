@@ -7,7 +7,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { RADIUS, SPACE } from "@/theme/tokens";
 import { removeRows, toggleActive, useCollection, type ListOp } from "@/features/admin/setup/data";
 import { ImageField } from "@/features/admin/setup/ImageField";
-import { QRPH_FEE_PERCENT, newId, str, type Row } from "@/features/admin/setup/rules";
+import { qrphFeePercent, newId, str, type Row } from "@/features/admin/setup/rules";
 import { SEED_PAYMENT_METHODS } from "@/features/admin/setup/seeds";
 import { EditorSheet, Hint, ItemCard, ListPage, Loadable, ToggleRow, confirmDelete } from "@/features/admin/setup/ui";
 import { Field } from "@/ui/inputs";
@@ -58,7 +58,7 @@ export default function PaymentsScreen() {
                     badges={
                       <>
                         {qrphEntitled && m.qrph === true ? (
-                          <Pill tone="info" size="sm" icon="qr-code-outline" label={`QR PH · ${QRPH_FEE_PERCENT}%`} />
+                          <Pill tone="info" size="sm" icon="qr-code-outline" label={`QR PH · ${qrphFeePercent(m)}%`} />
                         ) : null}
                         {paidAccessEntitled && m.paidAccess === true ? <Pill tone="info" size="sm" icon="people-outline" label="Join fee" /> : null}
                         {dualMarket ? <Pill tone="neutral" size="sm" label={marketsLabel(m)} /> : null}
@@ -145,16 +145,19 @@ function MethodEditor({
   const [account, setAccount] = useState(str(initial.account));
   const [qrImage, setQrImage] = useState(str(initial.qrImage));
   const [qrph, setQrph] = useState(initial.qrph === true);
+  const [rate, setRate] = useState(String(qrphFeePercent(initial)));
+  const rateValid = rate.trim() !== "" && Number.isFinite(Number(rate)) && Number(rate) >= 0 && Number(rate) <= 100;
   const [paidAccess, setPaidAccess] = useState(initial.paidAccess === true);
   const [markets, setMarkets] = useState(() => methodMarkets(initial));
 
-  const canSave = !!name.trim() && !!number.trim() && !!account.trim();
+  const canSave = !!name.trim() && !!number.trim() && !!account.trim() && (!qrph || rateValid);
   const dirty =
     name !== str(initial.name) ||
     number !== str(initial.number) ||
     account !== str(initial.account) ||
     qrImage !== str(initial.qrImage) ||
     qrph !== (initial.qrph === true) ||
+    rate !== String(qrphFeePercent(initial)) ||
     paidAccess !== (initial.paidAccess === true) ||
     JSON.stringify(markets) !== JSON.stringify(methodMarkets(initial));
 
@@ -175,6 +178,7 @@ function MethodEditor({
           account,
           qrImage,
           qrph,
+          ...(qrph && rateValid ? { qrphFeePercent: Number(rate) } : {}),
           paidAccess,
           // Untouched (Local only) stays unset, as on the website.
           markets: normalizeMethodMarkets(markets),
@@ -216,10 +220,18 @@ function MethodEditor({
       {qrphEntitled ? (
         <ToggleRow
           label="QR PH account"
-          hint={`Tag this if it's your QR PH account. QR PH charges you a percentage on what it collects, so a ${QRPH_FEE_PERCENT}% processing fee is added to the customer's total when they pay this way, shown as its own line before they place the order. Your other payment methods are never charged.`}
+          hint="Add a processing fee when customers pay with this method."
           value={qrph}
           onChange={setQrph}
         />
+      ) : null}
+      {qrphEntitled && qrph ? (
+        <>
+          <Field label="Processing fee (%)" value={rate} onChangeText={setRate} />
+          <Hint tone={rateValid ? undefined : "warning"}>
+            {rateValid ? "Added to the order total. Set 0 to charge no fee." : "Enter a percentage between 0 and 100."}
+          </Hint>
+        </>
       ) : null}
       <ImageField
         kind="payment-qr"

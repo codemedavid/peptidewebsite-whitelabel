@@ -129,6 +129,10 @@ export function isFeeLocked(brand: AdminBrand): boolean {
 // ── payment methods — storefront/types PaymentMethod ─────────────────────────
 
 export const QRPH_FEE_PERCENT = 2; // lib/storefront/payment-fee
+export function qrphFeePercent(method: Row): number {
+  const rate = method.qrphFeePercent;
+  return typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : QRPH_FEE_PERCENT;
+}
 
 // ── promo codes — lib/storefront/promo ───────────────────────────────────────
 

@@ -81,6 +81,7 @@ export default function AppLayout() {
         <Stack.Screen name="order/[id]/index" options={{ title: "" }} />
         <Stack.Screen name="order/[id]/status" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
         <Stack.Screen name="order/[id]/tracking" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
+        <Stack.Screen name="order/[id]/edit" options={{ title: "Edit order" }} />
         <Stack.Screen
           name="order/[id]/proof"
           options={{ presentation: "fullScreenModal", headerShown: false, contentStyle: { backgroundColor: "#000" } }}
@@ -116,6 +117,8 @@ export default function AppLayout() {
         <Stack.Screen name="manage/faq" />
         <Stack.Screen name="manage/lab" />
         <Stack.Screen name="manage/protocols" />
+        <Stack.Screen name="manage/videos" />
+        <Stack.Screen name="manage/needle" />
         <Stack.Screen name="manage/articles" />
         <Stack.Screen name="manage/reviews" />
         <Stack.Screen name="manage/assessments" />

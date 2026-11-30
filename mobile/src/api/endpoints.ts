@@ -66,6 +66,8 @@ import type { DropsResponse, EndDropResponse, JoinMode, ProtocolsResponse,
   OrderListResponse,
   OrderPaymentFilter,
   OrderUpdateRequest,
+  OrderEditRequest,
+  OrderEditView,
   ProductListResponse,
   ProductRow,
   ProductUpdateRequest,
@@ -213,6 +215,11 @@ export const ordersApi = {
   get: (id: string) => api<OrderDetail>(`/orders/${encodeURIComponent(id)}`),
   update: (id: string, body: OrderUpdateRequest) =>
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+  /** The order editor's raw data (items, contact, address, addable products). */
+  editView: (id: string) => api<OrderEditView>(`/orders/${encodeURIComponent(id)}/edit`),
+  /** Save an edit (add / change / remove items, contact, address) — same engine as the website. */
+  edit: (id: string, body: OrderEditRequest) =>
+    api<OrderDetail>(`/orders/${encodeURIComponent(id)}/edit`, { method: "POST", body }),
   trash: (id: string) => api<{ trashed: true }>(`/orders/${encodeURIComponent(id)}/trash`, { method: "POST" }),
   restore: (id: string) =>
     api<{ restored: true }>(`/orders/${encodeURIComponent(id)}/trash`, { method: "DELETE" }),
@@ -382,6 +389,7 @@ export const qk = {
     [scope, "orders", filter, q, view.payment ?? "all", view.folder ?? "", view.round ?? ""] as const,
   ordersAll: (scope: string) => [scope, "orders"] as const,
   order: (scope: string, id: string) => [scope, "order", id] as const,
+  orderEdit: (scope: string, id: string) => [scope, "order-edit", id] as const,
   products: (scope: string) => [scope, "products"] as const,
   insights: (scope: string, q: InsightsRange | InsightsQuery) =>
     typeof q === "string"

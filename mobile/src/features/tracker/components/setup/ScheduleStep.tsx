@@ -76,7 +76,7 @@ export function ScheduleStep({ form, onChange, isInjected }: Props) {
           {form.times.map((t, i) => (
             <View key={i} style={styles.timeRow}>
               <View style={styles.fill}>
-                <TimeField label={`Dose time ${i + 1}`} value={t} onChange={(v) => setTime(i, v)} />
+                <TimeField label={form.times.length > 1 ? `Dose time ${i + 1}` : "Dose time"} value={t} onChange={(v) => setTime(i, v)} />
               </View>
               {form.times.length > 1 ? (
                 <IconButton icon="trash-outline" label={`Remove dose time ${i + 1}`} tone="plain" onPress={() => onChange({ times: form.times.filter((_, j) => j !== i) })} />

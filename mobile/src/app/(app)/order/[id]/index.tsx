@@ -127,6 +127,13 @@ export default function OrderScreen() {
         <CustomerSection order={order} />
         {order.buyerUpdate ? <BuyerContactSection key={order.id} order={order} /> : null}
         <ItemsSection order={order} />
+        <Button
+          label="Edit order"
+          variant="secondary"
+          icon="create-outline"
+          accessibilityHint="Add, change or remove items, and fix the customer's details or address"
+          onPress={() => router.push({ pathname: "/order/[id]/edit", params: { id: order.id } })}
+        />
         <PaymentSection order={order} />
         <NotesSection order={order} onEdit={() => router.push({ pathname: "/order/[id]/tracking", params: { id: order.id } })} />
         <TimelineSection order={order} />

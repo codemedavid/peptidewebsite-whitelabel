@@ -19,6 +19,7 @@ import {
   type FontWeight,
   type ReviewDescStyle,
 } from "./rules";
+import { MAX_REVIEW_PROGRESS } from "./info-hub";
 import { Field } from "@/ui/inputs";
 import { AppText } from "@/ui/primitives";
 
@@ -50,6 +51,10 @@ export function ReviewEditor({
 }) {
   const startStyle = reviewDescStyle(initial.descStyle);
   const [image, setImage] = useState(str(initial.image));
+  // Customer progress post: optional BEFORE photo (the main image shows as
+  // AFTER, side by side) + a short progress line (website: AdminReviewsManager).
+  const [beforeImage, setBeforeImage] = useState(str(initial.beforeImage));
+  const [progress, setProgress] = useState(str(initial.progress));
   const [productIds, setPids] = useState<string[]>(() => reviewProductIds(initial));
   const [headline, setHeadline] = useState(str(initial.headline));
   const [title, setTitle] = useState(str(initial.title));
@@ -85,6 +90,8 @@ export function ReviewEditor({
 
   const dirty =
     image !== str(initial.image) ||
+    beforeImage !== str(initial.beforeImage) ||
+    progress !== str(initial.progress) ||
     JSON.stringify(productIds) !== JSON.stringify(reviewProductIds(initial)) ||
     headline !== str(initial.headline) ||
     title !== str(initial.title) ||
@@ -111,6 +118,8 @@ export function ReviewEditor({
           subtitle,
           badge,
           image,
+          beforeImage: beforeImage || undefined,
+          progress: progress.trim() || undefined,
           // The legacy single link points at the first connected product.
           productId: productIds[0] ?? "",
           productIds,
@@ -119,6 +128,20 @@ export function ReviewEditor({
       }
     >
       <ImageField kind="review" label="Image" hint="A screenshot or photo (PNG, JPG)" value={image} onChange={(url) => setImage(url)} />
+      <ImageField
+        kind="review"
+        label="Before photo (optional, for progress posts)"
+        hint="With a before photo, the image above shows as the AFTER photo, side by side. Post only with the customer's consent."
+        value={beforeImage}
+        onChange={(url) => setBeforeImage(url)}
+      />
+      <Field
+        label="Progress (optional)"
+        value={progress}
+        onChangeText={setProgress}
+        placeholder="e.g. −8 kg in 10 weeks"
+        maxLength={MAX_REVIEW_PROGRESS}
+      />
       <ProductPicker products={products} error={productsError} selected={productIds} onToggle={toggleProduct} />
       <Field label="Headline (image overlay)" value={headline} onChangeText={setHeadline} placeholder="e.g. Plateau breaker 🔥" maxLength={MAX_REVIEW_TEXT} />
       <Field label="Title" value={title} onChangeText={setTitle} placeholder="Card title" maxLength={MAX_REVIEW_TEXT} />
@@ -190,16 +213,21 @@ function ColorField({ value, error, onChange }: { value: string; error: string |
   );
 }
 
-function ProductPicker({
+/** Tick-list of catalog products (shared with the Reconstitution Videos editor). */
+export function ProductPicker({
   products,
   error,
   selected,
   onToggle,
+  max = MAX_REVIEW_PRODUCTS,
+  hint,
 }: {
   products: ProductOption[];
   error: string | null;
   selected: string[];
   onToggle: (id: string) => void;
+  max?: number;
+  hint?: string;
 }) {
   const t = useTheme();
   const [query, setQuery] = useState("");
@@ -250,7 +278,8 @@ function ProductPicker({
         ))}
       </View>
       <Hint>
-        {`Pick any number of products (up to ${MAX_REVIEW_PRODUCTS}). This review shows under the description of every product you tick, and the reviews page links back to each of them.`}
+        {hint ??
+          `Pick any number of products (up to ${max}). This review shows under the description of every product you tick, and the reviews page links back to each of them.`}
       </Hint>
     </View>
   );

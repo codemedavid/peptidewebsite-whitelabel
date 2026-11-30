@@ -34,6 +34,8 @@ export const NATIVE_VIEW_ROUTES: Record<string, string> = {
   faq: "/manage/faq",
   lab: "/manage/lab",
   proto: "/manage/protocols",
+  videos: "/manage/videos",
+  needle: "/manage/needle",
   articles: "/manage/articles",
   reviews: "/manage/reviews",
   assessments: "/manage/assessments",
