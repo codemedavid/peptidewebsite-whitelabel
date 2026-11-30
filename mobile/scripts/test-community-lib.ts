@@ -42,6 +42,7 @@ import {
 } from "../src/features/community/lib/messages";
 import { parseStoredView, startView, viewKey } from "../src/features/community/lib/viewMode";
 import { pushTarget, resolvePushRoute, type PushAccess } from "../src/features/community/lib/pushTarget";
+import { contrastRatio, isOnline, lastSeenLabel, receiptFor, seenTickColor, tickLabel } from "../src/features/community/lib/receipts";
 import {
   focusIndexFor,
   hitIdsKey,
@@ -610,6 +611,60 @@ test("saved replies: Save as reply keeps the team's own photo, never a member's"
   assert.deepEqual(saveAsReplyFrom({ ...base, body: null } as never), { body: "", images: [PIC] });
   assert.equal(saveAsReplyFrom({ ...base, body: null, image: null } as never), null, "nothing to save");
   assert.equal(saveAsReplyFrom({ ...base, body: null, sender: { ...base.sender, isTeam: false } } as never), null);
+});
+
+// ── message ticks + last seen ───────────────────────────────────────────────
+const T0 = "2026-12-01T03:00:00.000Z";
+const at = (ms: number) => new Date(Date.parse(T0) + ms).toISOString();
+test("ticks: one tick until their app fetches, two when delivered, coloured when read", () => {
+  assert.equal(receiptFor(T0, null), "sent", "no receipts (a topic, an older server) = one tick");
+  assert.equal(receiptFor(T0, { deliveredAt: null, readAt: null }), "sent", "never online");
+  assert.equal(receiptFor(T0, { deliveredAt: at(-1), readAt: null }), "sent", "their app was last online BEFORE I sent it");
+  assert.equal(receiptFor(T0, { deliveredAt: at(0), readAt: null }), "delivered");
+  assert.equal(receiptFor(T0, { deliveredAt: at(5000), readAt: at(-1) }), "delivered", "read up to an older message only");
+  assert.equal(receiptFor(T0, { deliveredAt: at(5000), readAt: at(0) }), "read");
+  assert.equal(receiptFor(T0, { deliveredAt: null, readAt: at(10) }), "read", "read wins even without a presence row");
+  assert.equal(receiptFor("not a date", { deliveredAt: at(0), readAt: at(0) }), "sent");
+});
+test("ticks: screen-reader words", () => {
+  assert.deepEqual((["pending", "sent", "delivered", "read"] as const).map(tickLabel), ["Sending", "Sent", "Delivered", "Seen"]);
+});
+test("last seen: online for 45 s, then friendly times", () => {
+  const now = Date.parse("2026-12-01T15:00:00+08:00");
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  assert.equal(lastSeenLabel(null, now), null, "never online: keep the usual subtitle");
+  assert.equal(lastSeenLabel(ago(10_000), now), "online");
+  assert.equal(isOnline(ago(44_000), now), true);
+  assert.equal(isOnline(ago(46_000), now), false);
+  assert.equal(lastSeenLabel(ago(60_000), now), "last seen just now");
+  assert.equal(lastSeenLabel(ago(12 * 60_000), now), "last seen 12 min ago");
+  assert.ok(/^last seen today at /.test(lastSeenLabel(ago(3 * 3_600_000), now)!));
+  assert.ok(/^last seen yesterday at /.test(lastSeenLabel(ago(20 * 3_600_000), now)!));
+  assert.ok(/^last seen (\d+ [A-Z][a-z]{2}|[A-Z][a-z]{2} \d+)$/.test(lastSeenLabel(ago(5 * 86_400_000), now)!), "a short date");
+  for (const label of [lastSeenLabel(ago(60_000), now), lastSeenLabel(ago(3 * 3_600_000), now)]) {
+    assert.ok(!/ [-\u2013\u2014] /.test(label!), "no dashes in copy");
+  }
+});
+test("seen ticks: a blue that stands out on the store's bubble, else its text colour", () => {
+  for (const bubble of ["#1F2937", "#7C3AED", "#E91E63", "#F8BBD0", "#FFFFFF", "#0F766E"]) {
+    const c = seenTickColor(bubble, "#FFFFFF");
+    assert.ok(contrastRatio(c, bubble) >= 2.2, `${bubble} → ${c} reads (${contrastRatio(c, bubble).toFixed(2)}:1)`);
+  }
+  assert.equal(seenTickColor("#1F2937", "#FFFFFF"), "#53BDEB", "dark bubbles get WhatsApp's seen-blue");
+  assert.equal(seenTickColor("#FFFFFF", "#111111"), "#0B57D0", "light bubbles get a deep blue");
+  assert.equal(seenTickColor("#3B82F6", "#FFFFFF"), "#FFFFFF", "a mid-blue brand falls back to its text colour");
+});
+test("push: a member joined / asked to join opens their profile, for the team only", () => {
+  assert.deepEqual(pushTarget({ type: "member_joined", customerId: "c_1" }), { screen: "member", customerId: "c_1", applied: false });
+  assert.deepEqual(pushTarget({ type: "member_applied", customerId: "c_1" }), { screen: "member", customerId: "c_1", applied: true });
+  assert.equal(pushTarget({ type: "member_joined" }), null, "no id, no target");
+  assert.equal(pushTarget({ type: "member_joined", customerId: "../x" }), null);
+  const team: PushAccess = { mode: "admin", canOrders: true, inCommunity: true };
+  const shopper: PushAccess = { mode: "customer", canOrders: false, inCommunity: true };
+  const target = pushTarget({ type: "member_joined", customerId: "c_1" });
+  assert.deepEqual(resolvePushRoute(target, team), { pathname: "/community/member/[id]", params: { id: "c_1" }, method: "push" });
+  assert.deepEqual(resolvePushRoute(target, shopper), { pathname: "/community", method: "navigate" });
+  assert.deepEqual(resolvePushRoute(target, { ...team, inCommunity: false }), { pathname: "/", method: "navigate" });
 });
 
 console.log(`community lib: ${passed} passed, ${failures.length} failed`);

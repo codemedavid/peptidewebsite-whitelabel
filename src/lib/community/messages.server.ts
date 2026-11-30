@@ -13,6 +13,8 @@ import { resolveThread, threadInfo, threadWhere, type ThreadAccess } from "./thr
 import { checkForPoach, recordFlag } from "./moderation.server";
 import { findOwnUpload } from "./uploads.server";
 import { nextReadMarker } from "./unread";
+import { dmPeerOf } from "./keys";
+import { loadPeerStatus } from "./presence.server";
 import { channelMuteKey } from "./topic-push";
 import { parseEditBody, parseMessageBody } from "./validate";
 import { buildMessageViews } from "./view.server";
@@ -58,6 +60,15 @@ async function withChannelMute(db: TenantTx, actor: CommunityActor, thread: Thre
   return { ...thread, channelMuted: row !== null };
 }
 
+/** A DM also says how far the other side got (the ticks) and when they were last online. */
+async function withPeerStatus(db: TenantTx, actor: CommunityActor, access: ThreadAccess, thread: ThreadInfo): Promise<ThreadInfo> {
+  if (access.type !== "dm") return thread;
+  const peerKey = dmPeerOf(access.conversation, actor.key);
+  if (!peerKey) return thread;
+  const status = await loadPeerStatus(db, access.id, peerKey);
+  return { ...thread, receipts: status.receipts, peerLastSeenAt: status.lastSeenAt };
+}
+
 export async function listMessages(
   actor: CommunityActor,
   type: ThreadType,
@@ -70,7 +81,7 @@ export async function listMessages(
     const access = await resolveThread(db, actor, type, id);
     if (!access) return NOT_FOUND;
     const where = threadWhere(access);
-    const thread = await withChannelMute(db, actor, threadInfo(actor, access));
+    const thread = await withPeerStatus(db, actor, access, await withChannelMute(db, actor, threadInfo(actor, access)));
 
     const rawAfter = params.get("after");
     if (rawAfter) {

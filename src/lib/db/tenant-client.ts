@@ -74,6 +74,7 @@ const TENANT_MODELS = new Set<string>([
   "communityMessage",
   "communityDrop",
   "communityRead",
+  "communityPresence",
   "communityChannelMute",
   "communityUpload",
   // Safety-bot review queue (lib/community/moderation.server.ts)

@@ -1,9 +1,10 @@
 import "server-only";
 
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { isModuleAllowed } from "@/storefront/admin/staff-permissions";
 import { PREVIEW_LOCKED_MESSAGE, type ApiErrorCode } from "./contract";
 import { resolveCommunityActor, type CommunityActor } from "@/lib/community/actor.server";
+import { touchPresence } from "@/lib/community/presence.server";
 import {
   authenticateCustomer,
   authenticateMobile,
@@ -159,6 +160,9 @@ export async function withCommunity(
       return fail("forbidden", "Only the store team can do this.");
     }
     if (resolved.actor.preview && !opts.preview) return fail("forbidden", PREVIEW_LOCKED_MESSAGE);
+    // Their app is online: the "delivered" tick and "last seen" (after the response, throttled).
+    const { tenantId, key } = resolved.actor;
+    after(() => touchPresence(tenantId, key));
     return handler(resolved.actor);
   });
 }

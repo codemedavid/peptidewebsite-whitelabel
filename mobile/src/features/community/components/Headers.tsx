@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CHAT, GUTTER, useChatBrand } from "../theme";
+import { CHAT, GUTTER, INTER, useChatBrand } from "../theme";
 import { ChatText } from "./ChatText";
 import { IconButton } from "./ChatKit";
 
@@ -52,10 +52,12 @@ type NavBarProps = {
   /** Tapping the avatar-and-title block (WhatsApp's chat info). */
   onPressTitle?: () => void;
   titleHint?: string;
+  /** Draws the subtitle in the brand colour ("online", Telegram-style). */
+  subtitleAccent?: boolean;
 };
 
 /** Pushed-screen bar: back chevron, avatar + two-line title (chat header). */
-export function NavBar({ title, subtitle, leading, right, onBack, onPressTitle, titleHint }: NavBarProps) {
+export function NavBar({ title, subtitle, leading, right, onBack, onPressTitle, titleHint, subtitleAccent = false }: NavBarProps) {
   const insets = useSafeAreaInsets();
   const b = useChatBrand();
   return (
@@ -85,7 +87,7 @@ export function NavBar({ title, subtitle, leading, right, onBack, onPressTitle, 
           {title}
         </ChatText>
         {subtitle ? (
-          <ChatText variant="footnote" numberOfLines={1}>
+          <ChatText variant="footnote" numberOfLines={1} color={subtitleAccent ? b.brandText : undefined} style={subtitleAccent ? { fontFamily: INTER.semibold } : undefined}>
             {subtitle}
           </ChatText>
         ) : null}

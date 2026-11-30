@@ -308,6 +308,42 @@ export async function notifyMembersApproved(args: { tenantId: string; customerId
 }
 
 /**
+ * Someone joined the community (open join, an approval, re-applying) or, in a
+ * reviewed community, asked to: tell the store team's phones (owner + staff
+ * holding `community`), so the owner sees "Ann Cruz has become a member of
+ * MNM" the way a group chat announces a join. The team member who approved
+ * them is skipped (they just did it). Once per member per event (a racing
+ * double admission can't buzz twice). Tap → the member's profile.
+ */
+export async function notifyMemberJoined(args: {
+  tenantId: string;
+  storeName: string;
+  customerId: string;
+  displayName: string;
+  event: "joined" | "applied";
+  /** The approver (`owner | s:<id>`): their own phones aren't told. */
+  exceptAuthorKey?: string | null;
+}): Promise<void> {
+  try {
+    if (!claimDmPushSlot(`${args.tenantId}:${args.event}:${args.customerId}`)) return;
+    const name = args.displayName.trim() || "A new member";
+    const recipients = (await teamRecipients(args.tenantId))
+      .filter((r) => !args.exceptAuthorKey || r.authorKey !== args.exceptAuthorKey)
+      .map(({ id, token, platform }) => ({ id, token, platform }));
+    await send(args.tenantId, recipients, {
+      title: args.storeName,
+      body:
+        args.event === "joined"
+          ? `🎉 ${name} has become a member of ${args.storeName}.`
+          : `🙋 ${name} asked to join ${args.storeName}. Tap to review.`,
+      data: { type: args.event === "joined" ? "member_joined" : "member_applied", customerId: args.customerId },
+    });
+  } catch (e) {
+    logFailure("member_joined", e);
+  }
+}
+
+/**
  * The safety bot hid a message: tell the store team's phones (owner + staff
  * holding `community`), at most once per store every 3 minutes. The payload
  * is only a pointer to the review queue — never the message.

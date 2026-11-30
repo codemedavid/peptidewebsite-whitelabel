@@ -1,11 +1,14 @@
 import "server-only";
 
+import { after } from "next/server";
 import { withTenant } from "@/lib/db/tenant-client";
 import type { CustomerInfo } from "@/lib/mobile/auth";
 import type { TenantContext } from "@/lib/tenant/context";
 import { avatarHue } from "./keys";
 import { communityJoinMode, type JoinMode } from "./membership";
 import { defaultDisplayName } from "./validate";
+import { notifyMemberJoined } from "./push.server";
+import { storeDisplayName } from "@/lib/mobile/store-name";
 
 /**
  * Letting a customer into the community. One function for every door — the
@@ -55,20 +58,21 @@ export function joinModeOf(tenant: TenantContext): JoinMode {
 /** The customer's membership after admission. One read when nothing changes. */
 export async function admitCustomer(tenant: TenantContext, tenantId: string, customer: CustomerInfo): Promise<MemberRow> {
   const open = joinModeOf(tenant) === "open";
-  return withTenant(tenantId, async (db) => {
+  const now = new Date();
+  const { row, event } = await withTenant(tenantId, async (db): Promise<{ row: MemberRow; event: JoinEvent | null }> => {
     const existing = await db.communityMember.findFirst({ where: { customerId: customer.id }, select: MEMBER_SELECT });
-    if (existing && !(open && existing.status === "pending")) return existing;
+    if (existing && !(open && existing.status === "pending")) return { row: existing, event: null };
 
-    const now = new Date();
     if (existing) {
-      await db.communityMember.updateMany({
+      const promoted = await db.communityMember.updateMany({
         where: { customerId: customer.id, status: "pending" },
         data: { status: "approved", reason: null, reviewedAt: now, reviewedBy: AUTO_REVIEWER },
       });
-      return { ...existing, status: "approved", reason: null, reviewedAt: now };
+      // Only the request that actually flipped the row announces it.
+      return { row: { ...existing, status: "approved", reason: null, reviewedAt: now }, event: promoted.count === 1 ? "joined" : null };
     }
     // upsert, not create: two first requests racing must not collide on the unique key.
-    return db.communityMember.upsert({
+    const created = await db.communityMember.upsert({
       where: { tenantId_customerId: { tenantId, customerId: customer.id } },
       create: {
         tenantId,
@@ -76,11 +80,36 @@ export async function admitCustomer(tenant: TenantContext, tenantId: string, cus
         displayName: defaultDisplayName(customer.name),
         avatarHue: avatarHue(customer.id),
         status: open ? "approved" : "pending",
+        submittedAt: now,
         reviewedAt: open ? now : null,
         reviewedBy: open ? AUTO_REVIEWER : null,
       },
       update: {},
-      select: MEMBER_SELECT,
+      select: { ...MEMBER_SELECT, submittedAt: true },
     });
+    // The racer that lost the upsert gets the winner's row (another submittedAt): no second announcement.
+    const mine = created.submittedAt.getTime() === now.getTime();
+    const { submittedAt: _submitted, ...memberRow } = created;
+    return { row: memberRow, event: mine ? (open ? "joined" : "applied") : null };
   });
+  if (event) announceMember({ tenant, tenantId, customerId: customer.id, displayName: row.displayName, event });
+  return row;
+}
+
+export type JoinEvent = "joined" | "applied";
+
+/**
+ * Tell the store team someone joined (or asked to), after the response: a
+ * push is a network call and must never slow the request that admitted them.
+ */
+export function announceMember(args: {
+  tenant: TenantContext;
+  tenantId: string;
+  customerId: string;
+  displayName: string;
+  event: JoinEvent;
+  exceptAuthorKey?: string | null;
+}): void {
+  const { tenant, ...rest } = args;
+  after(() => notifyMemberJoined({ ...rest, storeName: storeDisplayName(tenant) }));
 }

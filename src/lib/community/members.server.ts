@@ -17,7 +17,7 @@ import type {
 import { storeDisplayName } from "@/lib/mobile/store-name";
 import { revalidateTenant } from "@/lib/tenant/revalidate";
 import { patchBrandingConfig } from "@/lib/tenant/branding-config-write";
-import { AUTO_REVIEWER, admitCustomer, joinModeOf } from "./admission.server";
+import { AUTO_REVIEWER, admitCustomer, announceMember, joinModeOf } from "./admission.server";
 import { isCommunityModerator, type CommunityActor } from "./actor.server";
 import { STORE_KEY, avatarHue, customerKey, parseParticipantKey } from "./keys";
 import { MEMBER_STATUSES, isActiveAdmin, isJoinMode, isMemberStatus, membershipFor } from "./membership";
@@ -200,6 +200,15 @@ export async function reviewMember(actor: CommunityActor, customerId: string, bo
   // After the transaction: a push is a network call and must never hold it open.
   if (outcome.kind === "ok" && newlyApproved) {
     await notifyMembersApproved({ tenantId: actor.tenantId, customerIds: [customerId], storeName: storeDisplayName(actor.tenant) });
+    // The rest of the team hears they joined (a community admin approving tells every team phone).
+    announceMember({
+      tenant: actor.tenant,
+      tenantId: actor.tenantId,
+      customerId,
+      displayName: outcome.member.displayName,
+      event: "joined",
+      exceptAuthorKey: actor.authorKey,
+    });
   }
   return outcome;
 }
@@ -339,6 +348,7 @@ export async function reapply(ctx: CustomerContext, body: Record<string, unknown
     }),
   );
   if (updated.count !== 1) return { ok: false, error: "There's no declined application to resend." };
+  announceMember({ tenant: ctx.tenant, tenantId: ctx.tenantId, customerId: ctx.customer.id, displayName: name.value, event: open ? "joined" : "applied" });
   return { ok: true, value: await buildCommunityMe({ kind: "customer", ctx }) };
 }
 

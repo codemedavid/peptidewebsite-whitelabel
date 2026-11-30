@@ -32,6 +32,7 @@ function go(route: PushRoute): void {
   switch (route.pathname) {
     case "/order/[id]":
     case "/my-order/[number]":
+    case "/community/member/[id]":
       router.push({ pathname: route.pathname, params: route.params } as Parameters<typeof router.push>[0]);
       return;
     case "/tracker": {

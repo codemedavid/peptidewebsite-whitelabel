@@ -131,6 +131,7 @@ model Tenant {
   communityModerationRules CommunityModerationRule[]
   communityDrops           CommunityDrop[]
   communityReads           CommunityRead[]
+  communityPresence        CommunityPresence[]
   communityChannelMutes    CommunityChannelMute[]
   communityUploads         CommunityUpload[]
   branding                 Branding?
@@ -1625,6 +1626,22 @@ model CommunityRead {
 
   @@unique([tenantId, participantKey, threadType, threadId])
   @@map("community_reads")
+}
+
+// When a participant's app last reached the community API (any request; the
+// inbox polls every 15 s while the app is open). It powers the DM "delivered"
+// tick (their app fetched it) and the "online / last seen" line. For the store
+// team, participantKey = "store": any team phone online counts. Stamped at most
+// every few seconds per participant (presence.server.ts).
+model CommunityPresence {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  participantKey String
+  lastSeenAt     DateTime
+
+  @@unique([tenantId, participantKey])
+  @@map("community_presence")
 }
 
 // Every file uploaded through POST /community/uploads. A message attachment or

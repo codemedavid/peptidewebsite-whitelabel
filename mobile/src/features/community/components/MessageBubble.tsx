@@ -1,11 +1,12 @@
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { CommunityMessage, Participant } from "@contract";
+import type { CommunityMessage, MessageReceipt, Participant } from "@contract";
 import { useCommunityTags } from "../hooks/useCommunityData";
 import { senderColor } from "../lib/color";
 import { formatClock } from "../lib/format";
 import type { LocalMessage } from "../lib/messages";
+import { seenTickColor, tickLabel } from "../lib/receipts";
 import { CHAT, INTER, type ChatBrand } from "../theme";
 import { ParticipantAvatar } from "./Avatar";
 import { ProductChatCard, ProtocolChatCard } from "./Cards";
@@ -14,6 +15,7 @@ import { ChatVideo } from "./ChatVideo";
 import { DropCard } from "./Drops";
 import { GroupBuyChatCard } from "./GroupBuyChatCard";
 import { OrderUpdateCard } from "./OrderUpdateCard";
+import { Ticks } from "./Ticks";
 import { ChatImage, FileCard, HighlightedText } from "./Media";
 
 type Props = {
@@ -31,6 +33,8 @@ type Props = {
   hideName?: boolean;
   highlight?: string;
   focused?: boolean;
+  /** My messages: how far the other side got (DMs). Topics and older servers: "sent". */
+  receipt?: MessageReceipt;
 };
 
 const R = 18;
@@ -71,7 +75,7 @@ function ReplyQuote({ reply, mine, brand }: { reply: NonNullable<CommunityMessag
   );
 }
 
-function MessageBubbleImpl({ message, brand, startsGroup, endsGroup, onLongPress, onEndDrop, onPressSender, hideName = false, highlight, focused = false }: Props) {
+function MessageBubbleImpl({ message, brand, startsGroup, endsGroup, onLongPress, onEndDrop, onPressSender, hideName = false, highlight, focused = false, receipt = "sent" }: Props) {
   const tags = useCommunityTags();
   const mine = message.mine;
   const sender = message.sender;
@@ -116,18 +120,12 @@ function MessageBubbleImpl({ message, brand, startsGroup, endsGroup, onLongPress
     <View style={{ flexDirection: "row", alignItems: "center", gap: 3, alignSelf: "flex-end", marginLeft: "auto", paddingLeft: 8, marginTop: isCard ? 0 : 4 }}>
       {message.editedAt && !deleted ? <ChatText style={{ fontSize: 11, lineHeight: 13, color: meta, fontStyle: "italic" }}>edited</ChatText> : null}
       <ChatText style={{ fontSize: 11, lineHeight: 13, color: meta, fontFamily: INTER.medium }}>{formatClock(message.createdAt)}</ChatText>
-      {mine ? (
-        <Ionicons
-          name={pending ? "time-outline" : "checkmark-done"}
-          size={14}
-          color={meta}
-          accessibilityLabel={pending ? "Sending" : "Sent"}
-        />
-      ) : null}
+      {mine ? <Ticks state={pending ? "pending" : receipt} color={meta} seenColor={seenTickColor(brand.bubbleMine, brand.onBubbleMine)} /> : null}
     </View>
   );
 
-  const a11y = [mine ? "You" : name, deleted ? deletedLabel : (message.body ?? ""), pending ? "sending" : formatClock(message.createdAt)]
+  const status = mine ? tickLabel(pending ? "pending" : receipt).toLowerCase() : null;
+  const a11y = [mine ? "You" : name, deleted ? deletedLabel : (message.body ?? ""), pending ? null : formatClock(message.createdAt), status]
     .filter(Boolean)
     .join(", ");
 

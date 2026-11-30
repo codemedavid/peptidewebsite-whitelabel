@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { CommunityMessage, Participant } from "@contract";
+import type { CommunityMessage, Participant, PeerReceipts } from "@contract";
 import { useReducedMotion } from "../hooks/useMotion";
 import { formatDayLabel } from "../lib/format";
 import { buildThreadRows, type ThreadRow } from "../lib/grouping";
 import type { LocalMessage } from "../lib/messages";
+import { receiptFor } from "../lib/receipts";
 import { CHAT, INTER, SHADOWS, useChatBrand } from "../theme";
 import { ChatText } from "./ChatText";
 import { MessageBubble } from "./MessageBubble";
@@ -34,10 +35,12 @@ type Props = {
   onEndDrop?: (dropId: string) => void;
   highlight?: string;
   focusId?: string | null;
+  /** DMs: the other side's delivered/read marks, for the ticks on my messages. */
+  receipts?: PeerReceipts | null;
 };
 
 /** The wallpapered, inverted message list shared by topic and DM screens. */
-export function ThreadList({ messages, loading, hasMore, loadingOlder, onLoadOlder, listRef, empty, onLongPressMessage, onPressSender, hideNames = false, onEndDrop, highlight, focusId = null }: Props) {
+export function ThreadList({ messages, loading, hasMore, loadingOlder, onLoadOlder, listRef, empty, onLongPressMessage, onPressSender, hideNames = false, onEndDrop, highlight, focusId = null, receipts = null }: Props) {
   const brand = useChatBrand();
   const reduced = useReducedMotion();
   const [showJump, setShowJump] = useState(false);
@@ -130,6 +133,8 @@ export function ThreadList({ messages, loading, hasMore, loadingOlder, onLoadOld
             </View>
           )
         }
+        // New receipts re-render the rows; each bubble is memoised, so only changed ticks redraw.
+        extraData={receipts}
         renderItem={({ item }) =>
           item.type === "day" ? (
             <View style={{ alignItems: "center", marginVertical: 10 }} accessibilityRole="header">
@@ -151,6 +156,7 @@ export function ThreadList({ messages, loading, hasMore, loadingOlder, onLoadOld
               hideName={hideNames}
               highlight={highlight}
               focused={item.message.id === focusId}
+              receipt={item.message.mine ? receiptFor(item.message.createdAt, receipts) : undefined}
             />
           )
         }

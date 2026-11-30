@@ -16,6 +16,8 @@ export type PushTarget =
   | { screen: "gb_join_update"; threadId: string | null }
   /** The store let the shopper into the community — Chats. */
   | { screen: "member_approved" }
+  /** Team: someone became a member (joined) or asked to (applied) — their profile. */
+  | { screen: "member"; customerId: string; applied: boolean }
   /** A LOCAL tracker reminder (dose / refill / check-in) — never a server push. */
   | { screen: "tracker"; target: TrackerTarget }
   /** The store's promo / event announcement (opt-in) — the shop. */
@@ -26,7 +28,7 @@ const ORDER_NUMBER_RE = /^[A-Za-z0-9#_-]{1,40}$/;
 
 export function pushTarget(data: unknown): PushTarget | null {
   if (!data || typeof data !== "object") return null;
-  const d = data as { type?: unknown; orderId?: unknown; threadId?: unknown };
+  const d = data as { type?: unknown; orderId?: unknown; threadId?: unknown; customerId?: unknown };
   const id = (v: unknown) => (typeof v === "string" && ID_RE.test(v) ? v : null);
   if (d.type === "order") {
     const orderId = id(d.orderId);
@@ -36,6 +38,10 @@ export function pushTarget(data: unknown): PushTarget | null {
   if (d.type === "gb_join_request") return { screen: "gb_join_request" };
   if (d.type === "gb_join_update") return { screen: "gb_join_update", threadId: id(d.threadId) };
   if (d.type === "member_approved") return { screen: "member_approved" };
+  if (d.type === "member_joined" || d.type === "member_applied") {
+    const customerId = id(d.customerId);
+    return customerId ? { screen: "member", customerId, applied: d.type === "member_applied" } : null;
+  }
   if (d.type === "promo") return { screen: "promo" };
   const tracker = trackerTarget(data);
   if (tracker) return { screen: "tracker", target: tracker };
@@ -68,6 +74,7 @@ export type PushRoute =
   | { pathname: "/community/dm/[id]" | "/community/topic/[id]"; params: { id: string }; method: "navigate" }
   | { pathname: "/" | "/community" | "/me" | "/shop" | "/community/safety"; params?: undefined; method: "navigate" }
   | { pathname: "/manage/join-requests" | "/group-buy"; params?: undefined; method: "push" }
+  | { pathname: "/community/member/[id]"; params: { id: string }; method: "push" }
   /** Tracker screens, as a full href (the log sheet carries ?protocolId=&slot=). */
   | { pathname: "/tracker"; href: string; params?: undefined; method: "push" | "navigate" };
 
@@ -104,6 +111,12 @@ export function resolvePushRoute(target: PushTarget | null, access: PushAccess):
   if (target.screen === "member_approved") {
     // A stale /me (still "pending") waits in useNotificationRouting for the reload.
     return access.mode === "customer" && access.inCommunity ? { pathname: "/community", method: "navigate" } : homeRoute(access);
+  }
+  if (target.screen === "member") {
+    // Only the store team gets these; anyone else lands on their home tab.
+    return access.mode === "admin" && access.inCommunity
+      ? { pathname: "/community/member/[id]", params: { id: target.customerId }, method: "push" }
+      : homeRoute(access);
   }
   if (target.screen === "promo") {
     return access.mode === "customer" ? { pathname: "/shop", method: "navigate" } : homeRoute(access);

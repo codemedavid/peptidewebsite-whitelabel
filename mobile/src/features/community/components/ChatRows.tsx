@@ -2,17 +2,19 @@ import { memo, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { CommunityChannel, CommunityConversation, CommunityTopic, MessagePreview, SearchHit } from "@contract";
+import type { CommunityChannel, CommunityConversation, CommunityTopic, MessagePreview, MessageReceipt, SearchHit } from "@contract";
 import { useMinuteClock } from "../hooks/useMinuteClock";
 import { channelTarget } from "../lib/inbox";
 import { hueFromString } from "../lib/color";
 import { formatRelative, pluralize } from "../lib/format";
+import { isOnline, seenTickColor, tickLabel } from "../lib/receipts";
 import { hitText, snippetAround } from "../lib/search";
 import { CHAT, GUTTER, INTER, useChatBrand } from "../theme";
 import { EmojiAvatar, ParticipantAvatar } from "./Avatar";
 import { ChatText } from "./ChatText";
 import { CountBadge } from "./ChatKit";
 import { HighlightedText } from "./Media";
+import { Ticks } from "./Ticks";
 
 export const CHAT_ROW_AVATAR = 54;
 
@@ -51,12 +53,16 @@ type ChatRowProps = {
   oneToOne?: boolean;
   /** I muted this chat's notifications: a muted speaker by the name, a grey unread badge. */
   muted?: boolean;
+  /** A DM whose last message is mine: its tick leads the preview, WhatsApp-style (instead of "You:"). */
+  receipt?: MessageReceipt | null;
 };
 
 /** One WhatsApp/Telegram chat-list row. */
-export const ChatRow = memo(function ChatRow({ emoji, imageUrl, title, seed, broadcast = false, hub = false, square = false, pinned = false, context, preview, fallback, time, unread, onPress, onLongPress, avatar, oneToOne = false, muted = false }: ChatRowProps) {
+export const ChatRow = memo(function ChatRow({ emoji, imageUrl, title, seed, broadcast = false, hub = false, square = false, pinned = false, context, preview, fallback, time, unread, onPress, onLongPress, avatar, oneToOne = false, muted = false, receipt = null }: ChatRowProps) {
   const b = useChatBrand();
-  const author = preview?.author && (!oneToOne || preview.author === "You") ? preview.author : null;
+  // A DM with a tick says "mine" with the tick itself; channels keep "You:".
+  const tick = oneToOne && preview?.author === "You" ? receipt : null;
+  const author = preview?.author && !tick && (!oneToOne || preview.author === "You") ? preview.author : null;
   const line = preview?.text ?? fallback;
   const hasUnread = unread > 0;
   return (
@@ -64,7 +70,7 @@ export const ChatRow = memo(function ChatRow({ emoji, imageUrl, title, seed, bro
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"
-      accessibilityLabel={`${title}${hub ? ", verified resellers hub" : ""}${muted ? ", muted" : ""}${hasUnread ? `, ${unread} unread` : ""}. ${author ? `${author}: ` : ""}${line}`}
+      accessibilityLabel={`${title}${hub ? ", verified resellers hub" : ""}${muted ? ", muted" : ""}${hasUnread ? `, ${unread} unread` : ""}. ${author ? `${author}: ` : ""}${tick ? `You, ${tickLabel(tick).toLowerCase()}: ` : ""}${line}`}
       accessibilityHint={onLongPress ? "Long press for options" : undefined}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", paddingLeft: GUTTER, backgroundColor: pressed ? CHAT.surfacePressed : CHAT.surface })}
     >
@@ -78,10 +84,14 @@ export const ChatRow = memo(function ChatRow({ emoji, imageUrl, title, seed, bro
           </ChatText>
           {muted ? <Ionicons name="volume-mute" size={14} color={CHAT.inkFaint} /> : null}
           <View style={{ flex: 1 }} />
-          {preview?.author === "You" ? <Ionicons name="checkmark-done" size={15} color={b.brandText} /> : null}
           <RelativeTime iso={preview?.at ?? time} color={hasUnread ? b.brandText : CHAT.inkMuted} fontFamily={hasUnread ? INTER.semibold : INTER.regular} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {tick ? (
+            <View style={{ alignSelf: "flex-start", marginTop: 2, marginRight: -4 }}>
+              <Ticks state={tick} color={CHAT.inkFaint} seenColor={seenTickColor(CHAT.surface, b.brandText)} size={16} />
+            </View>
+          ) : null}
           <ChatText numberOfLines={2} style={{ flex: 1, fontSize: 14.5, lineHeight: 19, color: CHAT.inkMuted }}>
             {context ? <ChatText style={{ color: b.brandText, fontFamily: INTER.semibold }}>{`${context} · `}</ChatText> : null}
             {author ? <ChatText style={{ color: CHAT.inkSoft, fontFamily: INTER.medium }}>{`${author}: `}</ChatText> : null}
@@ -129,16 +139,36 @@ export const ChannelRowItem = memo(function ChannelRowItem({ channel: ch, onMenu
   );
 });
 
+/** WhatsApp-style green dot on a person who has the app open right now. */
+function OnlineDot({ lastSeenAt }: { lastSeenAt: string | null | undefined }) {
+  const now = useMinuteClock();
+  if (!isOnline(lastSeenAt, now)) return null;
+  return (
+    <View
+      accessibilityLabel="Online"
+      style={{ position: "absolute", right: 1, bottom: 1, width: 14, height: 14, borderRadius: 7, backgroundColor: ONLINE_GREEN, borderWidth: 2.5, borderColor: CHAT.surface }}
+    />
+  );
+}
+
+const ONLINE_GREEN = "#25D366";
+
 export const DirectRowItem = memo(function DirectRowItem({ conversation: c }: { conversation: CommunityConversation }) {
   return (
     <ChatRow
       emoji="✉️"
       seed={c.id}
       title={c.peer.name}
-      avatar={<ParticipantAvatar person={c.peer} size={CHAT_ROW_AVATAR} />}
+      avatar={
+        <View>
+          <ParticipantAvatar person={c.peer} size={CHAT_ROW_AVATAR} />
+          <OnlineDot lastSeenAt={c.peerLastSeenAt} />
+        </View>
+      }
       preview={c.preview}
       fallback="Direct message"
       oneToOne
+      receipt={c.receipt ?? "sent"}
       time={c.lastMessageAt}
       unread={c.unread}
       onPress={() => router.push({ pathname: "/community/dm/[id]", params: { id: c.id } })}

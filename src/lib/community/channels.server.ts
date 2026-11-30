@@ -10,11 +10,14 @@ import type {
   CommunityTopic,
   InboxResponse,
   MessagePreview,
+  MessageReceipt,
   ThreadType,
 } from "@/lib/mobile/contract";
 import type { CommunityActor } from "./actor.server";
 import { listActiveDrops } from "./drops.server";
 import { STORE_KEY, dmPeerOf } from "./keys";
+import { loadInboxReceipts, type PeerStatus } from "./presence.server";
+import { receiptFor } from "./receipts";
 import { loadParticipants, publicParticipant, type MemberCard } from "./participants.server";
 import { MUTED_REASON } from "./moderation";
 import { HUB_TOPICS, isHub } from "./hub";
@@ -267,6 +270,12 @@ function sortTopics(topics: TopicRow[]): TopicRow[] {
 
 // ── inbox ────────────────────────────────────────────────────────────────────
 
+/** The preview's tick: only when the last message is mine (and not deleted). */
+function lastReceipt(actor: CommunityActor, last: MessageRow | undefined, peer: PeerStatus | undefined): MessageReceipt | null {
+  if (!last || last.senderKey !== actor.key || last.deletedAt) return null;
+  return receiptFor(last.createdAt.toISOString(), peer?.receipts);
+}
+
 export async function buildInbox(actor: CommunityActor): Promise<InboxResponse> {
   const now = new Date();
   return withTenant(actor.tenantId, async (db) => {
@@ -289,11 +298,12 @@ export async function buildInbox(actor: CommunityActor): Promise<InboxResponse> 
     const topics = allTopics.filter((t) => visible.has(t.channelId));
     const convIds = conversations.map((c) => c.id);
     const peerKeys = conversations.map((c) => dmPeerOf(c, actor.key)!);
-    const [stats, convUnread, convLatest, muted] = await Promise.all([
+    const [stats, convUnread, convLatest, muted, peerStatus] = await Promise.all([
       topicStats(db, actor, topics.map((t) => t.id), peerKeys),
       unreadByThread(db, actor, "dm", convIds),
       latestByThread(db, "dm", actor.tenantId, convIds),
       mutedChannels(db, actor),
+      loadInboxReceipts(db, conversations.map((c, i) => ({ conversationId: c.id, peerKey: peerKeys[i] }))),
     ]);
     const extra = [...convLatest.values()].map((m) => m.senderKey).filter((k) => !stats.participants.has(k));
     if (extra.length) for (const [k, v] of await loadParticipants(db, actor.tenant, extra)) stats.participants.set(k, v);
@@ -310,6 +320,8 @@ export async function buildInbox(actor: CommunityActor): Promise<InboxResponse> 
       messageCount: c.messageCount,
       preview: convLatest.has(c.id) ? messagePreview(actor, convLatest.get(c.id)!, stats.participants) : null,
       unread: convUnread.get(c.id) ?? 0,
+      receipt: lastReceipt(actor, convLatest.get(c.id), peerStatus.get(c.id)),
+      peerLastSeenAt: peerStatus.get(c.id)?.lastSeenAt ?? null,
     }));
     return {
       channels: channelViews,

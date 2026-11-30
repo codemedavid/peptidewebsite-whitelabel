@@ -276,6 +276,7 @@
     "test:order-bot": "tsx scripts/test-order-bot.ts",
     "test:buyer-contact": "tsx scripts/test-buyer-contact.ts",
     "test:community-api": "node --import ./scripts/mobile-test/loader.mjs --import tsx scripts/test-community-api.ts",
+    "test:community-receipts": "node --import ./scripts/mobile-test/loader.mjs --import tsx scripts/test-community-receipts-api.ts",
     "test:community-moderation": "tsx scripts/test-community-moderation.ts",
     "test:community-moderation-api": "node --import ./scripts/mobile-test/loader.mjs --import tsx scripts/test-community-moderation-api.ts",
     "test:community-saved-replies": "tsx scripts/test-community-saved-replies.ts",

@@ -20,6 +20,8 @@ import { applySavedReply, photoLabel, saveAsReplyFrom } from "../lib/savedReplie
 import { canBlock, confirmBlock, reportMessage, useBlocked, withoutBlocked } from "../lib/safety";
 import { hueFromString } from "../lib/color";
 import { firstName } from "../lib/format";
+import { lastSeenLabel } from "../lib/receipts";
+import { useNow } from "../hooks/useMotion";
 import { CHAT } from "../theme";
 import { EmojiAvatar, ParticipantAvatar } from "./Avatar";
 import { CommunityRules } from "./CommunityRules";
@@ -82,6 +84,11 @@ export function ThreadScreen({ type, id, q, focus }: Props) {
   const dm = type === "dm";
   const title = info?.title ?? (dm ? "Direct message" : "Chat");
   const canPost = info?.canPost ?? false;
+  // "online" / "last seen", re-read every 15 s so it flips without a new poll.
+  const now = useNow(15_000);
+  const presence = dm ? lastSeenLabel(info?.peerLastSeenAt, now) : null;
+  // The store reads as "online" or its usual line; a "last seen 3 days ago" store looks closed.
+  const dmSubtitle = presence && (!peer?.isTeam || presence === "online") ? presence : info?.subtitle;
   const liveDrop = !dm ? (inbox.data?.drops.find((d) => d.isActive && d.topicId === id) ?? inbox.data?.drops.find((d) => d.isActive)) : undefined;
 
   const { send, sendSavedImage, edit, remove, endDrop } = actions;
@@ -209,10 +216,11 @@ export function ThreadScreen({ type, id, q, focus }: Props) {
       ) : (
         <NavBar
           title={title}
-          subtitle={info?.subtitle || (dm ? (peer ? "Private chat · tap photo for profile" : "Private chat") : undefined)}
+          subtitle={(dm ? dmSubtitle : info?.subtitle) || (dm ? (peer ? "Private chat · tap photo for profile" : "Private chat") : undefined)}
           leading={leading}
           onPressTitle={openShared}
           titleHint="Shows media, links and docs"
+          subtitleAccent={dmSubtitle === "online"}
           right={
             <>
               {isTeam && info?.canManage && !dm && info.channelId ? (
@@ -259,6 +267,7 @@ export function ThreadScreen({ type, id, q, focus }: Props) {
         onEndDrop={isTeam && info?.canManage ? confirmEndDrop : undefined}
         highlight={search.highlight}
         focusId={search.focusId}
+        receipts={dm ? (info?.receipts ?? null) : null}
       />
 
       <Composer

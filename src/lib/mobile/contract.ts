@@ -1260,7 +1260,20 @@ export type CommunityConversation = {
   messageCount: number;
   preview: MessagePreview | null;
   unread: number;
+  /**
+   * The tick on the preview when the last message is mine: sent (one grey),
+   * delivered (two grey), read (two coloured). Null when it isn't mine. Older
+   * servers omit it.
+   */
+  receipt?: MessageReceipt | null;
+  /** When the other person's app last reached the store (ISO). Null = never. Older servers omit it. */
+  peerLastSeenAt?: string | null;
 };
+
+export type MessageReceipt = "sent" | "delivered" | "read";
+
+/** A DM's other side: their app fetched up to deliveredAt, read up to readAt (ISO, null = never). */
+export type PeerReceipts = { deliveredAt: string | null; readAt: string | null };
 
 export type InboxResponse = {
   channels: CommunityChannel[];
@@ -1293,6 +1306,14 @@ export type ThreadInfo = {
    * DMs, for people in preview, and by older servers — then there's no bell.
    */
   channelMuted?: boolean;
+  /**
+   * DMs: how far the other side got, for the ticks on my messages (compare
+   * each message's createdAt). Omitted for topics and by older servers, which
+   * then show one tick.
+   */
+  receipts?: PeerReceipts;
+  /** DMs: when the other person's app last reached the store, for "online" / "last seen". */
+  peerLastSeenAt?: string | null;
 };
 
 /**
