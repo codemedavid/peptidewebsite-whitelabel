@@ -24,6 +24,7 @@ import type { Protocol } from "@/storefront/types";
 import { imageUrl } from "@/lib/media/image-url";
 import { resolveProtocolImages } from "@/lib/storefront/protocol-images";
 import { findProtocolIndexByLinkKey } from "@/lib/storefront/protocol-link";
+import { stripProtocolDetails } from "@/lib/storefront/protocol-details";
 import { StorefrontHome } from "../../storefront-home";
 
 /** Facebook/WhatsApp render link previews around a 1.91:1 card. */
@@ -56,11 +57,15 @@ async function loadVisibleProtocols(
     config.showPageProtocols,
   );
   if (!visible) return null;
-  const protocols = Array.isArray(config.protocols)
+  const rows = Array.isArray(config.protocols)
     ? (config.protocols as unknown[]).filter(
         (p): p is Protocol => typeof p === "object" && p !== null,
       )
     : SEED_PROTOCOLS;
+  // Per-product details only travel with the operator grant (default OFF).
+  const protocols = entitlements.has(FEATURES.STORE_PROTOCOL_DETAILS)
+    ? rows
+    : stripProtocolDetails(rows);
   return { protocols, config };
 }
 
@@ -98,8 +103,11 @@ export async function generateMetadata({
   const summary = protocolSummary(protocol);
   const category = String(protocol.category ?? "").trim();
   // An image guide has no typed dosing to quote, so it names the guide instead.
-  const description = [category, summary || guideTitle].filter(Boolean).join(" · ");
-  const image = resolveProtocolImages(protocol)[0];
+  // The owner's short description (STORE_PROTOCOL_DETAILS) beats the dosing line;
+  // both detail fields are already stripped when the tenant is not granted.
+  const ownSummary = String(protocol.summary ?? "").trim();
+  const description = [category, ownSummary || summary || guideTitle].filter(Boolean).join(" · ");
+  const image = String(protocol.photo ?? "").trim() || resolveProtocolImages(protocol)[0];
   const title = `${protocol.name} · ${storeName}`;
 
   return {

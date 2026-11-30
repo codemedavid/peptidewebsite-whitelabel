@@ -16,6 +16,8 @@ import type { StoreStatus } from "@/lib/storefront/store-status";
 import type { ProductClass } from "@/lib/storefront/product-class";
 import type { SortCategory } from "@/lib/storefront/sort-categories";
 import type { ArticleSummary } from "@/lib/storefront/articles";
+import type { ReconVideo, ReconVideosPage } from "@/lib/storefront/recon-videos";
+import type { NeedleChoiceConfig } from "@/lib/storefront/needle-choice";
 import type { AssessmentConfig } from "@/lib/storefront/assessment";
 import type { NoticeModalConfig } from "@/lib/storefront/notice-modal";
 import type { StoredPopup } from "@/lib/storefront/announcement-popup";
@@ -292,6 +294,10 @@ export type Order = {
     /** The buyer's WhatsApp display name — asked together with `whatsapp`. */
     whatsappName?: string;
     contactMethod: string;
+    /** Needle size the buyer picked at checkout (FEATURES.STORE_NEEDLE_CHOICE).
+     *  At checkout the client sends the option ID here; the server swaps it for
+     *  the owner's label (resolveNeedleForOrder) before storing. */
+    needle?: string;
     /** Where the buyer actually reached the store — set by the ADMIN on the
      *  order screen (website + app), never at checkout. Canonical handle:
      *  "+639171234567" or "@username". See lib/orders/buyer-contact.ts. */
@@ -470,6 +476,8 @@ export type PaymentMethod = {
    *  Absent/false on every existing method, so no store starts charging on
    *  deploy. Gated on FEATURES.STORE_QRPH_FEE. See lib/storefront/payment-fee. */
   qrph?: boolean;
+  /** Optional processing rate in percent; defaults to 2. */
+  qrphFeePercent?: number;
   /** Reserved for the Paid Access join fee: shown on a group buy's payment
    *  step and never at checkout. When a store tags none, the join step falls
    *  back to the checkout methods, so untagged stores behave as before.
@@ -506,6 +514,22 @@ export type Protocol = {
    *  ("details", the default) or upload a single image ("image"). Left optional
    *  for backward-compat — undefined is treated as "details". */
   mode?: "details" | "image";
+  // ── Per-product details (FEATURES.STORE_PROTOCOL_DETAILS) ──────────────
+  // Optional structured fields, only present when the operator granted the
+  // feature: storefront-brand.ts / the share-link page strip them otherwise.
+  // Canonicalized by normalizeProtocolDetails (lib/storefront/protocol-details).
+  /** One-line description shown under the protocol name. */
+  summary?: string;
+  /** General information: what the product is and what it is for. */
+  overview?: string;
+  /** Step-by-step how to use, one step per entry. */
+  steps?: string[];
+  /** Precautions / warnings, one per entry. */
+  precautions?: string[];
+  /** Storage after reconstitution (`storage` covers before). */
+  storageAfter?: string;
+  /** Uploaded product photo (ImageKit URL, or a data URL in demo mode). */
+  photo?: string;
 };
 
 export type Review = {
@@ -518,6 +542,11 @@ export type Review = {
   subtitle: string;
   badge: string;
   image: string;
+  /** Optional BEFORE photo. When set, the card shows it beside `image` as a
+   *  Before / After pair (customer progress, posted with their consent). */
+  beforeImage?: string;
+  /** Optional progress line, e.g. "−8 kg in 10 weeks". */
+  progress?: string;
   /** Legacy single product link. Kept in sync with productIds[0] by
    *  normalizeReviews so rows written before multi-connect keep working. */
   productId?: string;
@@ -704,6 +733,14 @@ export type Brand = {
   // .sf-root[data-sf-frame="on"] in storefront.css.
   siteBorder?: boolean;
 
+  // Store-wide surface style. Absent / "classic" = solid surfaces (today's
+  // look). "glass" = frosted glass: ambient brand-colour wash, translucent
+  // cards, blurred header / drawers / pop-ups. Colours derive from the
+  // --brand-* tokens, so it works on any theme. Normalized by
+  // normalizeUiStyle (ui-style.ts); rendered by .sf-root[data-sf-ui="glass"]
+  // in glass.css.
+  uiStyle?: "classic" | "glass";
+
   // Home layout style. Absent / "classic" = the default hero → categories →
   // catalog home. Resolved server-side by resolveHomeLayout (two-ways-home.ts),
   // which is the only place that knows which layouts are sold and which are free:
@@ -768,6 +805,22 @@ export type Brand = {
   // even offers the "Protocols page" toggle. Undefined outside the entitlement-
   // aware storefront render (treated as entitled there).
   protocolsEntitled?: boolean;
+  // Server-derived: FEATURES.STORE_PROTOCOL_DETAILS granted. Shows the extra
+  // per-product fields in the Protocols editor; when false/undefined those
+  // fields are already stripped from `protocols` server-side.
+  protocolDetailsEntitled?: boolean;
+  // Reconstitution Videos page (#videos, /videos/<key>). Server-derived in
+  // storefront-brand: operator grant (FEATURES.STORE_RECON_VIDEOS) AND the owner
+  // toggle (config.showPageVideos, default on) AND at least one video, so the
+  // nav never links to an empty page. The manager keys off reconVideosEntitled.
+  showPageVideos?: boolean;
+  reconVideosEntitled?: boolean;
+  reconVideos?: ReconVideo[];
+  reconVideosPage?: ReconVideosPage;
+  // Checkout needle-size picker (branding.config.needleChoice). Server-derived:
+  // undefined unless FEATURES.STORE_NEEDLE_CHOICE is granted.
+  needleChoiceEntitled?: boolean;
+  needleChoice?: NeedleChoiceConfig;
   // Articles page (#articles, #articles/<slug>). Server-derived in
   // storefront-brand.ts: the blog entitlement (FEATURES.SITE_BLOG) AND the
   // owner's toggle (config.showPageArticles, default on) AND at least one

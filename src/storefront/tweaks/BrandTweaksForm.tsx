@@ -10,6 +10,7 @@
 // `setTweak` writes to local state that the "Save branding" button persists to
 // the database. `goPage`/`goHome` differ per host (in-app hash vs. open tab).
 
+import { UI_STYLES, UI_STYLE_LABELS, normalizeUiStyle, uiStyleFromLabel } from "@/lib/storefront/ui-style";
 import { useState, type ReactNode } from "react";
 import type { Brand } from "../types";
 import {
@@ -399,6 +400,15 @@ export function BrandTweaksForm({
           .sf-root[data-sf-frame="on"] (storefront.css); the frame color
           follows the theme's border color. */}
       <TweakToggle label="Site border (frame)" value={t.siteBorder === true} onChange={(v) => setTweak("siteBorder", v)} />
+      {/* Store-wide surface style. "Glass" frosts the header, cards, cart and
+          pop-ups over a soft wash of the store's own colours, so it suits any
+          theme. Default classic (glass.css, ui-style.ts). */}
+      <TweakSelect
+        label="UI style"
+        value={UI_STYLE_LABELS[normalizeUiStyle(t.uiStyle)]}
+        options={UI_STYLES.map((s) => UI_STYLE_LABELS[s])}
+        onChange={(v) => setTweak("uiStyle", uiStyleFromLabel(v))}
+      />
 
       <TweakSection label="Pages (show / hide)" />
       <TweakToggle label="Track Order page" value={t.showPageTrack !== false} onChange={(v) => setTweak("showPageTrack", v)} />
@@ -602,6 +612,10 @@ export function BrandTweaksForm({
 
       <TweakSection label="Page: Reviews" />
       <TweakText label="Title" value={t.reviewsTitle} onChange={(v) => setTweak("reviewsTitle", v)} />
+
+      <TweakSection label="Page: Articles" />
+      <TweakText label="Title" value={t.articlesTitle} placeholder="Articles (e.g. Tips & Guides)" onChange={(v) => setTweak("articlesTitle", v)} />
+      <TweakText label="Intro" value={t.articlesIntro} placeholder="Guides, explainers and notes from our team." onChange={(v) => setTweak("articlesIntro", v)} />
 
       <TweakSection label="Footer" />
       <TweakToggle label="Show brand block" value={t.footerShowBrand !== false} onChange={(v) => setTweak("footerShowBrand", v)} />

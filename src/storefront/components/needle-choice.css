@@ -1,0 +1,43 @@
+/* Checkout needle-size picker (components/NeedleChoicePicker.tsx). */
+.sf-root .needle { border: 0; margin: 4px 0 14px; padding: 0; min-width: 0; }
+.sf-root .needle__legend { padding: 0; font-weight: 700; font-size: 0.95rem; color: var(--brand-text); margin-bottom: 4px; }
+.sf-root .needle__req { color: var(--brand-danger, #c0392b); }
+.sf-root .needle__help { margin: 0 0 10px; font-size: 0.85rem; color: var(--brand-text-muted); line-height: 1.45; }
+
+.sf-root .needle__options { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.sf-root .needle__opt {
+  position: relative; display: grid; gap: 2px; cursor: pointer;
+  padding: 12px 14px 12px; border-radius: 14px; background: var(--brand-surface);
+  border: var(--brand-border-width, 1px) solid var(--brand-border);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.sf-root .needle__opt:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--brand-accent) 60%, var(--brand-border)); }
+.sf-root .needle__opt.is-checked {
+  border-color: var(--brand-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-accent) 22%, transparent);
+  background: color-mix(in srgb, var(--brand-accent) 6%, var(--brand-surface));
+}
+.sf-root .needle__opt:focus-within { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+.sf-root .needle__radio { position: absolute; top: 12px; right: 12px; accent-color: var(--brand-accent); width: 18px; height: 18px; margin: 0; }
+
+.sf-root .needle__svg { width: 100%; height: auto; display: block; margin: 2px 0 6px; overflow: visible; }
+.sf-root .needle__barrel { fill: color-mix(in srgb, var(--brand-text) 8%, transparent); stroke: var(--brand-text-muted); stroke-width: 1.4; }
+.sf-root .needle__hub { fill: var(--brand-accent); }
+.sf-root .needle__shaft { stroke: var(--brand-text); stroke-width: 2.4; stroke-linecap: round; }
+.sf-root .needle__tip { fill: var(--brand-text); }
+.sf-root .needle__bracket { stroke: var(--brand-accent); stroke-width: 2; stroke-dasharray: 3 3; }
+.sf-root .needle__tick { stroke: var(--brand-text-muted); stroke-width: 1; }
+.sf-root .needle__tick-label { font-size: 8px; fill: var(--brand-text-muted); font-family: inherit; }
+
+.sf-root .needle__label { font-weight: 800; font-size: 1rem; color: var(--brand-text); padding-right: 24px; }
+.sf-root .needle__measure { font-size: 0.82rem; font-variant-numeric: tabular-nums; color: var(--brand-text-muted); }
+.sf-root .needle__note { font-size: 0.78rem; color: var(--brand-accent); font-weight: 600; }
+
+.sf-root .needle__photo { margin: 12px 0 0; }
+.sf-root .needle__photo img { width: 100%; height: auto; border-radius: 12px; display: block; border: var(--brand-border-width, 1px) solid var(--brand-border); }
+.sf-root .needle__photo figcaption { font-size: 0.78rem; color: var(--brand-text-muted); margin-top: 6px; text-align: center; }
+
+.sf-root .needle.is-invalid .needle__opt { border-color: var(--brand-danger, #c0392b); }
+.sf-root .needle__error { margin: 8px 0 0; color: var(--brand-danger, #c0392b); font-size: 0.85rem; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) { .sf-root .needle__opt { transition: none; } }

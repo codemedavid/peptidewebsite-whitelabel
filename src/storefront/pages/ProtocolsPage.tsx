@@ -12,6 +12,7 @@ import {
   PROTOCOL_VIEWER_WIDTH,
 } from "@/lib/storefront/protocol-images";
 import { imageUrl } from "@/lib/media/image-url";
+import { ProtocolDetailsCare, ProtocolDetailsIntro } from "./ProtocolDetailsSections";
 import {
   PROTOCOL_SORT_OPTIONS,
   normalizeProtocolSort,
@@ -274,6 +275,7 @@ export function ProtocolsPage({
                   <div>
                     <div className="eyebrow">{p.category}</div>
                     <h3>{p.name}</h3>
+                    {p.summary?.trim() && <p className="protocols__item-summary">{p.summary}</p>}
                   </div>
                   <span className="protocols__item-actions">
                     <ShareLinkButton
@@ -292,6 +294,7 @@ export function ProtocolsPage({
                     <ProtocolGallery images={images} name={p.name} onView={setViewer} />
                   ) : (
                   <>
+                  <ProtocolDetailsIntro protocol={p} onViewPhoto={(src, alt) => setViewer({ src, alt })} />
                   <div className="protocols__pills">
                     <div className="protocols__pill">
                       <div className="eyebrow">Dosage</div>
@@ -325,6 +328,7 @@ export function ProtocolsPage({
                       <strong>Storage:</strong> {p.storage}
                     </div>
                   )}
+                  <ProtocolDetailsCare protocol={p} />
                   {/* Optional supplementary images below the typed fields. */}
                   {images.length > 0 && (
                     <ProtocolGallery images={images} name={p.name} onView={setViewer} />

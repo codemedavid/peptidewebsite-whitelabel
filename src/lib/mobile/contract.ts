@@ -580,6 +580,38 @@ export type OrderUpdateRequest = {
 
 export type OrderConflict = { current: OrderDetail };
 
+/**
+ * GET /orders/:id/edit — everything the app's order editor needs, raw (numbers,
+ * not labels) so it can re-total live. Same engine as the website editor.
+ * `mode`: "free" = any item + price; "groupbuy" = items follow the round's
+ * prices (no price field); "locked" = items frozen (Ligwak re-totaled), contact
+ * and address still editable.
+ */
+export type OrderEditView = {
+  updatedAt: string;
+  orderNumber: string;
+  mode: "free" | "groupbuy" | "locked";
+  lockReason: string | null;
+  currencySymbol: string;
+  /** Whether a saved item change moves stock (the order's stock is deducted). */
+  movesStock: boolean;
+  lines: Array<{ index: number; name: string; productId: string | null; variation: string | null; qty: number; price: number }>;
+  customer: { name: string; email: string; phone: string };
+  shipping: { address: string; barangay: string; city: string; province: string; postal: string; country: string; fee: number };
+  /** Fixed parts of the total (snapshots the edit never changes). */
+  fixed: { discount: number; adminFee: number; paymentFee: number };
+  /** Products / options that can be added, priced like the cart. */
+  options: Array<{ key: string; productId: string; variation: string | null; name: string; price: number; stock: number | null; imageUrl: string | null }>;
+};
+
+/** POST /orders/:id/edit → OrderDetail (409 conflict carries `current`). */
+export type OrderEditRequest = {
+  lines?: Array<{ index?: number; productId?: string; variation?: string; qty: number; price?: number }>;
+  customer?: OrderEditView["customer"];
+  shipping?: OrderEditView["shipping"];
+  expectedUpdatedAt: string;
+};
+
 // ── Home / dashboard ─────────────────────────────────────────────────────────
 
 export type DashboardResponse = {

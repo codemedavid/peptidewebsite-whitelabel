@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import type { Brand, PaymentMethod } from "../types";
 import { useStore } from "../store";
 import { uploadStorefrontImageAction } from "@/actions/media";
-import { QRPH_FEE_PERCENT } from "@/lib/storefront/payment-fee";
+import { qrphFeePercent } from "@/lib/storefront/payment-fee";
 
 // Editing state includes an optional _new flag not present on PaymentMethod.
 type EditingMethod = PaymentMethod & { _new?: boolean };
@@ -39,12 +39,14 @@ function AdminPaymentMethodForm({
   const [account, setAccount] = useState<string>(method.account || "");
   const [qrImage, setQrImage] = useState<string>(method.qrImage || "");
   const [qrph, setQrph]       = useState<boolean>(method.qrph === true);
+  const [rate, setRate] = useState(String(qrphFeePercent(method)));
+  const rateValid = rate.trim() !== "" && Number.isFinite(Number(rate)) && Number(rate) >= 0 && Number(rate) <= 100;
   const [paidAccess, setPaidAccess] = useState<boolean>(method.paidAccess === true);
   const [markets, setMarkets] = useState(methodMarkets(method));
   const [drag, setDrag]       = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const canSave = name.trim() && number.trim() && account.trim() && !uploading;
+  const canSave = name.trim() && number.trim() && account.trim() && !uploading && (!qrph || rateValid);
 
   // Upload the QR image to the tenant's ImageKit folder and keep the hosted URL.
   const handleImage = async (file: File | undefined) => {
@@ -92,6 +94,7 @@ function AdminPaymentMethodForm({
               account,
               qrImage,
               qrph,
+              ...(qrph && rateValid ? { qrphFeePercent: Number(rate) } : {}),
               paidAccess,
               // Only a non-default choice is stored (absent = Local only).
               markets: normalizeMethodMarkets(markets),
@@ -176,13 +179,18 @@ function AdminPaymentMethodForm({
                 />
                 <span>QR PH account</span>
               </label>
-              <div className="admin-field__hint">
-                Tag this if it's your QR PH account. QR PH charges you a
-                percentage on what it collects, so a {QRPH_FEE_PERCENT}% processing
-                fee is added to the customer's total when they pay this way,
-                shown as its own line before they place the order. Your other
-                payment methods are never charged.
-              </div>
+              {qrph && (
+                <div style={{ marginTop: 12 }}>
+                  <label className="admin-field__label" htmlFor="qrph-rate">Processing fee (%)</label>
+                  <input id="qrph-rate" className="admin-input" type="number" min="0" max="100" step="any"
+                    value={rate} onChange={(e) => setRate(e.target.value)}
+                    aria-invalid={!rateValid} aria-describedby="qrph-rate-hint" />
+                  <div id="qrph-rate-hint" className="admin-field__hint">
+                    {rateValid ? "Added to the order total when paying with this method. Set 0 to charge no fee."
+                      : "Enter a percentage between 0 and 100."}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -407,8 +415,8 @@ export function AdminPaymentMethods({
                 <div className="pay-row__name">
                   {m.name || "Untitled"}
                   {qrphEntitled && m.qrph && (
-                    <span className="pay-row__tag" title={`Adds a ${QRPH_FEE_PERCENT}% processing fee at checkout`}>
-                      QR PH · {QRPH_FEE_PERCENT}%
+                    <span className="pay-row__tag" title={`Adds a ${qrphFeePercent(m)}% processing fee at checkout`}>
+                      QR PH · {qrphFeePercent(m)}%
                     </span>
                   )}
                   {paidAccessEntitled && m.paidAccess && (

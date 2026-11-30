@@ -15,6 +15,7 @@
 // folder — never persisted as a base64 data URL. In demo mode (no DB / no
 // ImageKit) the same operations round-trip against the file-backed demo store.
 
+import { resolveNeedleForOrder } from "@/lib/storefront/needle-choice";
 import { isMarket, marketCatalog, marketCurrencyCode, type Market } from "@/lib/storefront/markets";
 import { applyMarketConfig, isDualMarket } from "@/lib/storefront/intl-market";
 import type { Prisma } from "@prisma/client";
@@ -174,6 +175,8 @@ import { paidRoundCheckoutGate } from "@/lib/storefront/gb-access.server";
 import { currentAppShopperScope } from "@/lib/auth/app-shopper-scope";
 import { stockMoveDb, applyOrderStockMove } from "@/lib/orders/stock-move-tx";
 import { parseBuyerChannelInput, withBuyerChannel } from "@/lib/orders/buyer-contact";
+import { applyOrderEdit, parseOrderEdit, type OrderEditMode } from "@/lib/orders/order-edit";
+import { resolveOrderEditMode, saveOrderEdit } from "@/lib/orders/order-edit.server";
 
 export type UploadProofResult = { url: string } | { error: string };
 export type PlaceOrderResult = { ok: true; order: Order } | { error: string };
@@ -369,6 +372,25 @@ function itemsSubtotal(items: OrderItem[]): number {
  * sent). An unknown or inactive locationId zeroes the fee and clears the courier
  * — a pick that no longer exists can't smuggle a charge through.
  */
+/**
+ * Server-authoritative needle size (FEATURES.STORE_NEEDLE_CHOICE): swap the
+ * option ID the checkout sent for the owner's label, or drop it. Returns an
+ * error when the store requires a choice and none valid was made.
+ */
+async function stampNeedle(
+  config: Record<string, unknown>,
+  p: Order,
+  tenantId: string,
+): Promise<string | null> {
+  const entitled = await hasFeature(tenantId, FEATURES.STORE_NEEDLE_CHOICE);
+  const res = resolveNeedleForOrder(config.needleChoice, entitled, p.customer.needle);
+  if (!res.ok) return res.error;
+  const { needle: _sent, ...rest } = p.customer;
+  void _sent;
+  p.customer = res.needle ? { ...rest, needle: res.needle } : rest;
+  return null;
+}
+
 function stampShipping(
   config: Record<string, unknown>,
   p: Order,
@@ -1065,6 +1087,10 @@ async function validateLiveOrder(
   // Shipping fee + courier — re-derived from the tenant's shipping locations,
   // never trusted from the client (same authority as the admin fee).
   stampShipping(config, p, catalog, promo);
+  // Needle size — the client sent an option ID; the tenant's config decides the
+  // stored label, and a required choice that's missing rejects the order.
+  const needleError = await stampNeedle(config, p, tenantId);
+  if (needleError) return { error: needleError };
   // Pay-after-close group buys override that fee: one flat fee per customer
   // per round, none on an add-on, and no payment taken now (the invoice comes
   // when the round closes). Before the QR PH stamp, which keys off the method.
@@ -1295,6 +1321,8 @@ export async function placeStorefrontOrderAction(input: unknown): Promise<PlaceO
     // Shipping fee + courier — re-derived from the tenant's shipping locations,
     // never trusted from the client (same authority as the admin fee).
     stampShipping(config, p, demoProducts, demoPromo);
+    const demoNeedleError = await stampNeedle(config, p, tenantId);
+    if (demoNeedleError) return { error: demoNeedleError };
     // Discount — re-derived from the tenant's promo codes by the applied code,
     // never trusted from the client. Rejected (not silently dropped) when the
     // code is no longer valid, so the customer never pays a higher total than
@@ -1746,6 +1774,84 @@ export async function setOrderBuyerChannelAction(
     return { ok: true, order: res.order };
   } catch (e) {
     return { error: orderActionError(e, "Couldn't save the buyer's contact.") };
+  }
+}
+
+// ── Admin: edit an order (items, customer, address) ─────────────────────────
+//
+// The website door into lib/orders/order-edit.server.ts — the same engine the
+// app's /orders/:id/edit route runs. Orders permission, like every other write.
+
+export type OrderEditContextResult =
+  | { ok: true; mode: OrderEditMode; reason: string | null; updatedAt: string | null }
+  | { error: string };
+
+const editActorOf = (actor: { kind: string; id?: string }) =>
+  actor.kind === "owner" ? "owner" : `staff:${actor.id ?? ""}`;
+
+/** Opened by the editor: how the lines may change + the version to save against. */
+export async function getOrderEditContextAction(id: unknown): Promise<OrderEditContextResult> {
+  const ctx = await requireStaffPermission("orders");
+  if (!ctx) return { error: "Not signed in to the store admin." };
+  const orderId = str(id, 64);
+  if (!orderId) return { error: "Missing order id." };
+  if (isDemoMode()) return { ok: true, mode: "free", reason: null, updatedAt: null };
+  try {
+    const row = await withTenant(ctx.tenantId, (db) =>
+      db.storefrontOrder.findFirst({ where: { ...ACTIVE_ORDERS_WHERE, id: orderId } }),
+    );
+    if (!row) return { error: "Order not found." };
+    const info = await resolveOrderEditMode(ctx.tenantId, dbOrderToStorefront(row as DbOrderRow));
+    return { ok: true, ...info, updatedAt: row.updatedAt.toISOString() };
+  } catch (e) {
+    return { error: orderActionError(e, "Couldn't open the order editor.") };
+  }
+}
+
+/**
+ * Add / change / remove an order's items and fix the customer's contact or
+ * address. `expectedUpdatedAt` (from getOrderEditContextAction) refuses the
+ * save if someone else changed the order in the meantime.
+ */
+export async function editStorefrontOrderAction(
+  id: unknown,
+  edit: unknown,
+  expectedUpdatedAt?: unknown,
+): Promise<UpdateOrderResult> {
+  const ctx = await requireStaffPermission("orders");
+  if (!ctx) return { error: "Not signed in to the store admin." };
+  const orderId = str(id, 64);
+  if (!orderId) return { error: "Missing order id." };
+
+  if (isDemoMode()) {
+    const parsed = parseOrderEdit(edit);
+    if (!parsed.ok) return { error: parsed.error };
+    const slug = (await getTenantSlug()) ?? ctx.tenantId;
+    const list = getDemoStoreOrders(slug);
+    const i = list.findIndex((x) => x.id === orderId);
+    if (i < 0 || isTrashed(list[i])) return { error: "Order not found." };
+    const products =
+      getDemoStoreProducts(slug) ??
+      getDemoProducts(slug).map((dp) => dbProductToStorefront(dp as unknown as DbProductRowMap, demoDisplaySymbol(slug)));
+    const res = applyOrderEdit(list[i], parsed.input, products, new Date().toISOString());
+    if (!res.ok) return { error: res.error };
+    const next: Order = res.result.linesChanged
+      ? { ...res.result.order, storeEditedAt: new Date().toISOString() }
+      : res.result.order;
+    saveDemoStoreOrders(slug, list.map((x, j) => (j === i ? next : x)));
+    return { ok: true, order: next };
+  }
+
+  try {
+    const res = await saveOrderEdit(ctx.tenantId, orderId, edit, {
+      expectedUpdatedAt: typeof expectedUpdatedAt === "string" ? expectedUpdatedAt : null,
+      actor: editActorOf(ctx.actor as { kind: string; id?: string }),
+      slug: await getTenantSlug(),
+    });
+    if (!res.ok) return { error: res.error };
+    return { ok: true, order: res.order };
+  } catch (e) {
+    return { error: orderActionError(e, "Couldn't save the order.") };
   }
 }
 

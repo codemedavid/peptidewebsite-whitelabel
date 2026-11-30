@@ -35,6 +35,8 @@ import { AdminProtocolsManager } from "./AdminProtocolsManager";
 import { AdminArticles } from "./AdminArticles";
 import { AdminAssessments } from "./AdminAssessments";
 import { AdminReviewsManager } from "./AdminReviewsManager";
+import { AdminReconVideos } from "./AdminReconVideos";
+import { AdminNeedleChoice } from "./AdminNeedleChoice";
 import { AdminResellerSettings } from "./AdminResellerSettings";
 import { AdminAccessCode } from "./AdminAccessCode";
 import { AdminCheckoutRules } from "./AdminCheckoutRules";
@@ -80,6 +82,8 @@ const VIEWS = [
   "pay",
   "faq",
   "proto",
+  "videos",
+  "needle",
   "articles",
   "assessments",
   "reviews",
@@ -402,6 +406,8 @@ export function AdminPage({
   if (activeView === "timeline") return <AdminTimeline brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "faq") return <AdminFAQManager brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "proto") return <AdminProtocolsManager brand={brand} onBack={() => setView("dashboard")} />;
+  if (activeView === "videos") return <AdminReconVideos brand={brand} onBack={() => setView("dashboard")} />;
+  if (activeView === "needle") return <AdminNeedleChoice brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "articles") return <AdminArticles brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "assessments") return <AdminAssessments brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "reviews") return <AdminReviewsManager brand={brand} onBack={() => setView("dashboard")} />;

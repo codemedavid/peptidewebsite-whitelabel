@@ -18,6 +18,7 @@ import { isStorefrontBlocked } from "@/lib/auth/storefront-blocked";
 export async function StorefrontHome({
   initialProduct,
   initialProtocol,
+  initialVideo,
 }: {
   /** Link key (slug or id) of a product to open the quick-view on, supplied ONLY
    *  by the /p/<slug> share-link route; undefined on the plain "/" render.
@@ -30,6 +31,8 @@ export async function StorefrontHome({
   /** Link key of a protocol to open the Protocols page on, supplied ONLY by
    *  the /protocols/<key> share-link route. */
   initialProtocol?: string | null;
+  /** Link key of a reconstitution video, supplied ONLY by /videos/<key>. */
+  initialVideo?: string | null;
 }) {
   const tenantId = await getTenantId();
   // A walled-out visitor (access code / members-only) gets the layout's gate and
@@ -54,6 +57,7 @@ export async function StorefrontHome({
       tenantKey={tenantId}
       initialProduct={initialProduct}
       initialProtocol={initialProtocol}
+      initialVideo={initialVideo}
     />
   );
 }

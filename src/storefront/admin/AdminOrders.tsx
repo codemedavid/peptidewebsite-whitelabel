@@ -588,6 +588,11 @@ export function AdminOrders({
                   📝 Note
                 </span>
               )}
+              {o.customer.needle && (
+                <span className="admin-order-card__note-flag" title={`Needle size: ${o.customer.needle}`}>
+                  💉 {o.customer.needle}
+                </span>
+              )}
             </div>
             <div className="admin-order-card__row">
               <div>

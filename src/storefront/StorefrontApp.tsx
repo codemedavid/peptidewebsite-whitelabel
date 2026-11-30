@@ -4,7 +4,7 @@
 // design prototype): header + footer persist across the home/sub-pages, while
 // #admin renders the password-gated store admin with its own chrome.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { StoreProvider, useStore } from "./store";
 import type { Brand, Category, Product } from "./types";
@@ -45,6 +45,7 @@ import { SaleCampaignBar } from "./components/SaleCampaignBar";
 import { isPageVisible } from "./visibility";
 import { parseProductHash } from "@/lib/storefront/product-link";
 import { parseProtocolHash } from "@/lib/storefront/protocol-link";
+import { parseVideoHash } from "@/lib/storefront/recon-videos";
 import { resolveHeroCtaLink, type HeroCtaTarget } from "@/lib/storefront/hero-links";
 import { getAccessLabel, isMembersOnlyStore } from "./members-only";
 import { isGroupBuyOnlyHome } from "@/lib/storefront/gb-only-home";
@@ -58,6 +59,7 @@ import { isAdminPageReload, readNavigationType } from "@/lib/auth/admin-refresh-
 import { takeAppHandoff } from "./app-embed";
 import { TextColorsStyle } from "./components/TextColorsStyle";
 import { BrandStyle } from "./components/BrandStyle";
+import { uiStyleAttr } from "@/lib/storefront/ui-style";
 import { PaidAccessJoinPage, PaidAccessJoinStrip } from "@/modules/paid-access/ui";
 
 // The home/catalog view is what (nearly) every visitor sees, so only its
@@ -69,6 +71,7 @@ const OrderConfirmedPage = dynamic(() => import("./pages/OrderConfirmedPage").th
 const FAQPage = dynamic(() => import("./pages/FAQPage").then((m) => m.FAQPage), { ssr: false, loading: BrandPageLoader });
 const COAPage = dynamic(() => import("./pages/COAPage").then((m) => m.COAPage), { ssr: false, loading: BrandPageLoader });
 const ProtocolsPage = dynamic(() => import("./pages/ProtocolsPage").then((m) => m.ProtocolsPage), { ssr: false, loading: BrandPageLoader });
+const ReconVideosPage = dynamic(() => import("./pages/ReconVideosPage").then((m) => m.ReconVideosPage), { ssr: false, loading: BrandPageLoader });
 const ReconstitutionPage = dynamic(() => import("./pages/ReconstitutionPage").then((m) => m.ReconstitutionPage), { ssr: false, loading: BrandPageLoader });
 const ReviewsPage = dynamic(() => import("./pages/ReviewsPage").then((m) => m.ReviewsPage), { ssr: false, loading: BrandPageLoader });
 const MerchantPage = dynamic(() => import("./pages/MerchantPage").then((m) => m.MerchantPage), { ssr: false, loading: BrandPageLoader });
@@ -106,7 +109,7 @@ const IntlLocalFab = dynamic(() => import("./components/intl-local/IntlLocalFoot
 const AdminLogin = dynamic(() => import("./admin/AdminLogin").then((m) => m.AdminLogin), { ssr: false, loading: BrandPageLoader });
 const AdminPage = dynamic(() => import("./admin/AdminPage").then((m) => m.AdminPage), { ssr: false, loading: BrandPageLoader });
 
-const ROUTES = ["track", "faq", "coa", "protocols", "calculator", "reviews", "merchant", "groupbuy", "catalog", "admin", "order-confirmed", "account", "articles", "assessment", "my-groupbuy", "shop-local", "shop-international"];
+const ROUTES = ["track", "faq", "coa", "protocols", "videos", "calculator", "reviews", "merchant", "groupbuy", "catalog", "admin", "order-confirmed", "account", "articles", "assessment", "my-groupbuy", "shop-local", "shop-international"];
 
 function pageFromHash(): string {
   if (typeof window === "undefined") return "home";
@@ -121,6 +124,8 @@ function pageFromHash(): string {
   // One protocol (#protocols/<key>) is the Protocols page with that protocol
   // opened — see lib/storefront/protocol-link.ts.
   if (parseProtocolHash(h)) return "protocols";
+  // One video (#videos/<key>) is the Videos page scrolled to that video.
+  if (parseVideoHash(h)) return "videos";
   return ROUTES.includes(h) ? h : "home";
 }
 
@@ -128,6 +133,12 @@ function pageFromHash(): string {
 function protocolKeyFromHash(): string | null {
   if (typeof window === "undefined") return null;
   return parseProtocolHash(window.location.hash);
+}
+
+/** The reconstitution-video link key in the current hash, or null. */
+function videoKeyFromHash(): string | null {
+  if (typeof window === "undefined") return null;
+  return parseVideoHash(window.location.hash);
 }
 
 /** The product link key in the current hash, or null. */
@@ -139,9 +150,11 @@ function productKeyFromHash(): string | null {
 function Shell({
   initialProductKey,
   initialProtocolKey,
+  initialVideoKey,
 }: {
   initialProductKey?: string | null;
   initialProtocolKey?: string | null;
+  initialVideoKey?: string | null;
 }) {
   const { brand, products, categories, cart, addToCart, cartCounts, setCartMarket } = useStore();
   const [category, setCategory] = useState("all");
@@ -154,7 +167,7 @@ function Shell({
   const [query, setQuery] = useState("");
   // A /protocols/<key> share link arrives with no hash, so the server route's
   // key is what says "this is the Protocols page", from the first render.
-  const [page, setPage] = useState(initialProtocolKey ? "protocols" : "home");
+  const [page, setPage] = useState(initialProtocolKey ? "protocols" : initialVideoKey ? "videos" : "home");
   // "checking" while the server session is being verified, so entering #admin
   // from inside the SPA doesn't flash the login form at an already-signed-in
   // owner. There is no cached client-side hint to short-circuit this — see
@@ -172,6 +185,8 @@ function Shell({
   const [productKey, setProductKey] = useState<string | null>(initialProductKey ?? null);
   // Which protocol a shared link asked for — same seeding, same reasoning.
   const [protocolKey, setProtocolKey] = useState<string | null>(initialProtocolKey ?? null);
+  // Which reconstitution video a /videos/<key> link asked for — same seeding.
+  const [videoKey, setVideoKey] = useState<string | null>(initialVideoKey ?? null);
 
   // A toggled-off sub-page should behave as if it isn't there: treat its hash
   // as "home" so direct visits land on the storefront instead of a blank shell.
@@ -216,6 +231,7 @@ function Shell({
     // link) resolves the same way the server route's initialProductKey does.
     setProductKey((prev) => productKeyFromHash() ?? prev);
     setProtocolKey((prev) => protocolKeyFromHash() ?? prev);
+    setVideoKey((prev) => videoKeyFromHash() ?? prev);
 
     // The admin gate is a REAL server session — always ask the server, never a
     // cached client-side hint. Refreshing the admin page ends that session (see
@@ -251,6 +267,7 @@ function Shell({
       // modal doesn't reopen itself on the next render.
       setProductKey(productKeyFromHash());
       setProtocolKey(protocolKeyFromHash());
+      setVideoKey(videoKeyFromHash());
       if (next === "admin") verifyAdmin();
       if (next !== "catalog") window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     };
@@ -544,6 +561,7 @@ function Shell({
       {activePage === "protocols" && (
         <ProtocolsPage brand={brand} onBack={goHome} openKey={protocolKey} />
       )}
+      {activePage === "videos" && <ReconVideosPage brand={brand} onBack={goHome} openKey={videoKey} />}
       {activePage === "calculator" && <ReconstitutionPage brand={brand} onBack={goHome} />}
       {activePage === "reviews" && <ReviewsPage brand={brand} onBack={goHome} />}
       {activePage === "merchant" && <MerchantPage brand={brand} onBack={goHome} />}
@@ -780,6 +798,22 @@ function Shell({
   );
 }
 
+/** Keeps `.sf-root[data-sf-ui]` in step with the LIVE brand. The root's
+ *  attribute is server-rendered from the brand prop (no flash on load), but
+ *  it sits outside StoreProvider, so an owner switching the UI style in the
+ *  Tweaks panel would otherwise see no change until a reload. */
+function UiStyleSync({ rootRef }: { rootRef: React.RefObject<HTMLDivElement | null> }) {
+  const { brand } = useStore();
+  const attr = uiStyleAttr(brand.uiStyle);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    if (attr) root.setAttribute("data-sf-ui", attr);
+    else root.removeAttribute("data-sf-ui");
+  }, [attr, rootRef]);
+  return null;
+}
+
 /** The Intl & Local navigator + theme around the storefront tree — and a
  *  plain pass-through for every other layout. */
 function MaybeIlNav({
@@ -812,6 +846,7 @@ export function StorefrontApp({
   tenantKey,
   initialProduct,
   initialProtocol,
+  initialVideo,
   children,
 }: {
   brand?: Brand;
@@ -825,14 +860,21 @@ export function StorefrontApp({
   /** Link key of the protocol the /protocols/<key> server route was asked for,
    *  so the Protocols page opens on that protocol. Undefined everywhere else. */
   initialProtocol?: string | null;
+  /** Link key of the video the /videos/<key> route was asked for. */
+  initialVideo?: string | null;
   /** Rendered inside the store, after the storefront. Only the platform
    *  admin's live-preview frame uses it, to push draft edits in via setTweak. */
   children?: React.ReactNode;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   return (
     <div
+      ref={rootRef}
       className="sf-root"
       data-sf-frame={brand?.siteBorder ? "on" : undefined}
+      // Store-wide surface style (glass.css). Undefined for classic, so a
+      // classic store's markup is unchanged.
+      data-sf-ui={uiStyleAttr(brand?.uiStyle)}
       // Scopes boutique.css. Every rule in that sheet is written under
       // .sf-root[data-sf-home="boutique"], which both outranks the base
       // storefront.css selectors (so source order can't silently undo it — the
@@ -852,7 +894,8 @@ export function StorefrontApp({
     >
       <BrandStyle brand={brand} />
       <StoreProvider brand={brand} products={products} tenantKey={tenantKey}>
-        <Shell initialProductKey={initialProduct} initialProtocolKey={initialProtocol} />
+        <UiStyleSync rootRef={rootRef} />
+        <Shell initialProductKey={initialProduct} initialProtocolKey={initialProtocol} initialVideoKey={initialVideo} />
         {children}
       </StoreProvider>
     </div>

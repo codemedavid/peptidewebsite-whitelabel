@@ -7,6 +7,7 @@ import { useStore } from "../store";
 import { updateStorefrontOrderAction } from "@/actions/orders";
 import { ProofLightbox } from "./gb-proof-lightbox";
 import { OrderBuyerContact } from "./OrderBuyerContact";
+import { AdminOrderEditor } from "./AdminOrderEditor";
 import {
   formatOrderMoney,
   formatOrderDate,
@@ -138,6 +139,9 @@ export function AdminOrderDetail({
   // Full-screen payment-proof viewer: the thumbnail crops the receipt, so
   // clicking it opens the whole image. Only openable when a real proof exists.
   const [isProofOpen, setIsProofOpen] = useState<boolean>(false);
+  // "Edit order" panel: items, customer contact, address, shipping fee.
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const closeEditor = useCallback(() => setIsEditing(false), []);
   const proofUrl = hasPaymentProof(o.paymentProof) ? (o.paymentProof as string) : "";
 
   // Stable so ProofLightbox's Escape listener isn't re-bound every render.
@@ -359,6 +363,16 @@ export function AdminOrderDetail({
                 the customer's record of what they asked for, and the editable
                 Shipping Note below is the owner's channel back to them. An
                 order without one renders nothing rather than an empty card. */}
+            {o.customer.needle && (
+              <section className="od-card od-note-card">
+                <h2 className="od-h2" style={{ marginBottom: 12 }}>
+                  <span className="od-h2-ico od-h2-ico--amber">💉</span>
+                  Needle Size
+                </h2>
+                <p className="od-note-body"><strong>{o.customer.needle}</strong></p>
+              </section>
+            )}
+
             {o.customerNote?.trim() && (
               <section className="od-card od-note-card">
                 <h2 className="od-h2" style={{ marginBottom: 12 }}>
@@ -431,9 +445,15 @@ export function AdminOrderDetail({
 
             {/* Order items */}
             <section className="od-card">
-              <h2 className="od-h2" style={{ marginBottom: 18 }}>
-                Order Items <span className="od-count">{itemCount(o)}</span>
-              </h2>
+              <div className="od-section-head" style={{ marginBottom: 18 }}>
+                <h2 className="od-h2">
+                  Order Items <span className="od-count">{itemCount(o)}</span>
+                </h2>
+                <button type="button" className="od-copy od-edit-btn" onClick={() => setIsEditing(true)}>
+                  ✎ Edit order
+                </button>
+              </div>
+              {o.storeEditedAt && <p className="od-hint">Changed by the store. The customer sees this on their order.</p>}
               <div className="od-items">
                 {(o.items || []).map((it, i) => (
                   <div key={i} className="od-item">
@@ -602,6 +622,19 @@ export function AdminOrderDetail({
       {/* Full-screen payment-proof viewer — the thumbnail crops the receipt,
           so this shows the whole uploaded image. Shared with the Group Buy
           screens so there is one viewer to fix. */}
+      {isEditing && (
+        <AdminOrderEditor
+          brand={brand}
+          order={o}
+          onClose={closeEditor}
+          onSaved={(saved) => {
+            setO(saved);
+            setOrders((os) => os.map((x) => (x.id === saved.id ? saved : x)));
+            setIsEditing(false);
+          }}
+        />
+      )}
+
       {isProofOpen && proofUrl ? (
         <ProofLightbox
           url={proofUrl}

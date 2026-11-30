@@ -18,6 +18,7 @@ export const HERO_LINK_PAGES: ReadonlySet<string> = new Set([
   "faq",
   "coa",
   "protocols",
+  "videos",
   "calculator",
   "track",
   "merchant",

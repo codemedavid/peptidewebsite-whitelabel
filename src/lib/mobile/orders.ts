@@ -9,12 +9,16 @@ import { customerKey } from "@/lib/community/keys";
 import { dbOrderToStorefront, type DbOrderRow } from "@/lib/orders/db-mapping";
 import { ACTIVE_ORDERS_WHERE, TRASHED_ORDERS_WHERE } from "@/lib/orders/trash";
 import { revalidateOrders } from "@/lib/orders/order-cache";
-import { isOrderStatus } from "@/lib/storefront/order-status";
+import { isOrderStatus, stockCurrentlyDeducted } from "@/lib/storefront/order-status";
+import { editOptions, editPriceScope } from "@/lib/orders/order-edit";
+import { loadEditCatalog, resolveOrderEditMode, saveOrderEdit } from "@/lib/orders/order-edit.server";
+import { imageUrl } from "@/lib/media/image-url";
 import type { Order } from "@/storefront/types";
 import { formatMoney } from "@/lib/storefront/currency";
 import { normalizeGroupBuyInvoice } from "@/lib/storefront/gb-invoice";
 import type {
   OrderDetail,
+  OrderEditView,
   OrderListResponse,
   OrderPaymentFilter,
   OrderStatus,
@@ -380,4 +384,86 @@ export async function restoreOrder(ctx: MobileContext, id: string): Promise<bool
   );
   revalidateOrders(ctx.tenantId);
   return res.count === 1;
+}
+
+// ── Order editor (items, customer, address) ─────────────────────────────────
+// The app door into lib/orders/order-edit.server.ts — the website's
+// editStorefrontOrderAction runs the very same engine.
+
+const EDIT_THUMB_PX = 96;
+
+function symbolOf(ctx: MobileContext): string {
+  const c = currencyOf(ctx);
+  return typeof c === "string" && c.trim() ? c : "₱";
+}
+
+export async function getOrderEditView(ctx: MobileContext, id: string): Promise<OrderEditView | null> {
+  const row = await withTenant(ctx.tenantId, (db) =>
+    db.storefrontOrder.findFirst({ where: { ...ACTIVE_ORDERS_WHERE, id } }),
+  );
+  if (!row) return null;
+  const order = dbOrderToStorefront(row as DbOrderRow);
+  const [{ mode, reason }, catalog] = await Promise.all([
+    resolveOrderEditMode(ctx.tenantId, order),
+    loadEditCatalog(ctx.tenantId),
+  ]);
+  const s = order.shipping;
+  return {
+    updatedAt: row.updatedAt.toISOString(),
+    orderNumber: order.orderNumber || order.id.slice(0, 8),
+    mode,
+    lockReason: reason,
+    currencySymbol: symbolOf(ctx),
+    movesStock: !order.imported && stockCurrentlyDeducted(order.statusHistory ?? []),
+    lines: order.items.map((it, index) => ({
+      index,
+      name: it.name,
+      productId: it.productId ?? null,
+      variation: it.variation ?? null,
+      qty: it.qty,
+      price: it.price,
+    })),
+    customer: { name: order.customer.name, email: order.customer.email, phone: order.customer.phone },
+    shipping: {
+      address: s.address,
+      barangay: s.barangay,
+      city: s.city,
+      province: s.province,
+      postal: s.postal,
+      country: s.country,
+      fee: s.fee || 0,
+    },
+    fixed: {
+      discount: order.discount?.amount || 0,
+      adminFee: order.adminFee?.amount || 0,
+      paymentFee: order.paymentFee?.amount || 0,
+    },
+    options: editOptions(catalog, editPriceScope(order)).map((o) => ({
+      key: o.key,
+      productId: o.productId,
+      variation: o.variation,
+      name: o.name,
+      price: o.price,
+      stock: o.stock,
+      imageUrl: o.image ? imageUrl(o.image, { width: EDIT_THUMB_PX, height: EDIT_THUMB_PX }) : null,
+    })),
+  };
+}
+
+export async function editOrder(ctx: MobileContext, id: string, body: Record<string, unknown>): Promise<UpdateOutcome> {
+  const expected = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : "";
+  if (!expected) return { kind: "invalid", message: "Reload the order and try again." };
+  const { expectedUpdatedAt: _e, ...edit } = body; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const res = await saveOrderEdit(ctx.tenantId, id, edit, {
+    expectedUpdatedAt: expected,
+    actor: ctx.actor.kind === "owner" ? "owner" : `staff:${(ctx.actor as { id?: string }).id ?? ""}`,
+    slug: ctx.slug,
+  });
+  if (res.ok) return { kind: "ok", order: await detailOf(ctx, res.order, res.updatedAt, res.customerAccountId) };
+  if (res.conflict) {
+    const current = await getOrder(ctx, id);
+    return current ? { kind: "conflict", current } : { kind: "not_found" };
+  }
+  if (res.error === "Order not found.") return { kind: "not_found" };
+  return { kind: "invalid", message: res.error };
 }

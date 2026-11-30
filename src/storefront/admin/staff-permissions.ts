@@ -49,6 +49,8 @@ export const STAFF_MODULES: readonly StaffModule[] = [
   { key: "pay", label: "Payments" },
   { key: "faq", label: "FAQ" },
   { key: "proto", label: "Protocols" },
+  { key: "videos", label: "Reconstitution Videos" },
+  { key: "needle", label: "Needle Size Choice" },
   { key: "articles", label: "Articles" },
   // Quiz submissions hold self-reported medical history — grant deliberately.
   { key: "assessments", label: "Assessments" },

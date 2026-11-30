@@ -34,6 +34,11 @@ function ReviewModal({
   const [subtitle, setSubtitle] = useState(review.subtitle || "");
   const [badge, setBadge] = useState(review.badge || "Testimonial");
   const [image, setImage] = useState(review.image || "");
+  // Customer progress: optional BEFORE photo (shown beside `image` as After)
+  // and a one-line result. Only post with the customer's consent.
+  const [beforeImage, setBeforeImage] = useState(review.beforeImage || "");
+  const [progress, setProgress] = useState(review.progress || "");
+  const [uploadingBefore, setUploadingBefore] = useState(false);
   // Multi-connect: a testimonial can name several products, and each one shows
   // it under its description in the storefront's product detail modal. Seeded
   // from the legacy single `productId` so an older review keeps its link.
@@ -47,7 +52,7 @@ function ReviewModal({
   const [drag, setDrag] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const canSave = (title.trim() || subtitle.trim() || image) && !uploading;
+  const canSave = (title.trim() || subtitle.trim() || image) && !uploading && !uploadingBefore;
 
   // Merge one attribute into the style, pruning the key when it is cleared so
   // "Default" really means unset (and never a stored empty string).
@@ -68,6 +73,24 @@ function ReviewModal({
           ? prev
           : [...prev, pid],
     );
+
+  // Upload the BEFORE photo the same way as the main image.
+  const handleBeforeImage = async (file: File | undefined) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    setUploadingBefore(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "review");
+      const res = await uploadStorefrontImageAction(fd);
+      if ("url" in res) setBeforeImage(res.url);
+      else alert(res.error);
+    } catch {
+      alert("Image upload failed. Please try again.");
+    } finally {
+      setUploadingBefore(false);
+    }
+  };
 
   // Upload the review image to the tenant's ImageKit folder; store the URL.
   const handleImage = async (file: File | undefined) => {
@@ -196,6 +219,28 @@ function ReviewModal({
               onChange={(e) => void handleImage(e.target.files?.[0])}
             />
           </div>
+        </div>
+
+        <div className="admin-modal__row">
+          <label className="admin-field__label">Before photo (optional, for progress posts)</label>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {beforeImage && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={beforeImage} alt="Before" style={{ width: 72, height: 90, objectFit: "cover", borderRadius: 8 }} />
+            )}
+            <input type="file" accept="image/*" disabled={uploadingBefore}
+              onChange={(e) => void handleBeforeImage(e.target.files?.[0])} />
+            {beforeImage && (
+              <button type="button" className="admin-btn admin-btn--ghost" style={{ padding: "6px 14px", fontSize: 12 }}
+                onClick={() => setBeforeImage("")}>Remove</button>
+            )}
+          </div>
+          <div className="admin-field__hint">
+            {uploadingBefore ? "Uploading…" : "With a before photo, the main image above shows as the AFTER photo, side by side. Post only with the customer’s consent."}
+          </div>
+          <label className="admin-field__label" style={{ marginTop: 10 }}>Progress (optional)</label>
+          <input className="admin-input" maxLength={80} value={progress}
+            placeholder="e.g. −8 kg in 10 weeks" onChange={(e) => setProgress(e.target.value)} />
         </div>
 
         <div className="admin-modal__row">
@@ -389,6 +434,8 @@ function ReviewModal({
                 subtitle,
                 badge,
                 image,
+                beforeImage: beforeImage || undefined,
+                progress: progress.trim() || undefined,
                 // Keep the legacy single field pointing at the first connected
                 // product so older readers still resolve one.
                 productId: productIds[0] ?? "",

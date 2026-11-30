@@ -39,6 +39,7 @@ const PAGE_OPTIONS: { route: string; label: string; alwaysOn?: boolean }[] = [
   { route: "faq", label: "FAQ" },
   { route: "coa", label: "Lab Results (COA)" },
   { route: "protocols", label: "Protocols" },
+  { route: "videos", label: "Reconstitution Videos" },
   { route: "calculator", label: "Reconstitution Calculator" },
   { route: "track", label: "Track Order" },
   { route: "merchant", label: "Wholesale" },

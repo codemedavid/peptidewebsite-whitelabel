@@ -1,0 +1,16 @@
+/* Before / After progress pair on review cards (pages/ReviewsPage.tsx). */
+.sf-root .review-card__ba { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--brand-surface); }
+.sf-root .review-card__ba-side { position: relative; margin: 0; overflow: hidden; }
+.sf-root .review-card__ba-side img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sf-root .review-card__ba-tag {
+  position: absolute; left: 8px; top: 8px; padding: 3px 9px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+  background: rgba(0,0,0,0.6); color: #fff; backdrop-filter: blur(4px);
+}
+.sf-root .review-card__ba-side:last-child .review-card__ba-tag { background: var(--brand-accent); color: var(--brand-on-accent, #fff); }
+.sf-root .review-card__progress {
+  position: absolute; left: 50%; bottom: 10px; translate: -50% 0; white-space: nowrap;
+  padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 13px;
+  background: var(--brand-surface); color: var(--brand-main);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.22);
+}

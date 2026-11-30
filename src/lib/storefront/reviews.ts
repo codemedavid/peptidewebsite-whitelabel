@@ -135,6 +135,9 @@ export function normalizeReviews(input: unknown): Review[] {
     const subtitle = text(o.subtitle);
     const badge = text(o.badge);
     const image = safeHttpUrl(o.image as string | undefined | null);
+    // Before/After pair + progress line (customer progress posts).
+    const beforeImage = safeHttpUrl(o.beforeImage as string | undefined | null);
+    const progress = String(o.progress ?? "").trim().slice(0, 80);
 
     // Nothing to show — not a testimonial. Matches the editor's canSave.
     if (!title && !subtitle && !image) return;
@@ -153,6 +156,8 @@ export function normalizeReviews(input: unknown): Review[] {
       // the "for {product}" chip on the reviews page) still resolves a product.
       ...(productIds.length > 0 ? { productId: productIds[0], productIds } : {}),
       ...(descStyle ? { descStyle } : {}),
+      ...(beforeImage ? { beforeImage } : {}),
+      ...(progress ? { progress } : {}),
     });
   });
   return out;

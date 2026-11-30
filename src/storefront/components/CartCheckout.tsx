@@ -13,6 +13,7 @@
 // entirely. The enabled channels and payment methods are configured by the
 // store / super admin.
 
+import { NeedleChoicePicker } from "./NeedleChoicePicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { imageUrl } from "@/lib/media/image-url";
 import { useStore } from "../store";
@@ -190,6 +191,9 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   // The buyer's own note. Never required, never a checkout blocker — an empty
   // one simply stores "" and prints nothing anywhere downstream.
   const [customerNote, setCustomerNote] = useState("");
+  // Needle size (FEATURES.STORE_NEEDLE_CHOICE). Holds the option ID; the server
+  // swaps it for the owner's label at placement.
+  const [needleId, setNeedleId] = useState("");
   const [touched, setTouched] = useState(false);
   // Courier + shipping location the customer picks at checkout. The customer
   // chooses a courier first; only that courier's locations are then offered, and
@@ -398,13 +402,21 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   const shippingWaived = flatShipping === undefined && cartHasFreeShipping && shippingBaseFee > 0;
   // Shipping is required to proceed only when the store actually offers it. A COD
   // courier just needs to be picked; a location-based one also needs a location.
-  const shippingValid =
+  const needleChoice = brand.needleChoice?.enabled ? brand.needleChoice : null;
+  const needleValid =
+    !needleChoice || !needleChoice.required || needleChoice.options.some((o) => o.id === needleId);
+  const courierValid =
     !shippingEnabled || (!!selectedCourier && (codCourier || !!selectedLocation));
+  // The details step also needs a required needle size, so it rides the same
+  // gate (and error slot) as shipping rather than adding a third.
+  const shippingValid = courierValid && needleValid;
   // Tailor the prompt: a courier is always needed; a location only when the
   // chosen courier isn't COD/no-location.
-  const shippingError = !selectedCourier
-    ? "Please choose a courier."
-    : "Please choose a shipping location.";
+  const shippingError = !courierValid
+    ? !selectedCourier
+      ? "Please choose a courier."
+      : "Please choose a shipping location."
+    : "Please choose your needle size.";
   // Discount the applied code takes off the items subtotal. Displayed here for
   // transparency; the AUTHORITATIVE amount is re-derived server-side at placement
   // from the same promoCodes config, so a tampered client can't inflate it.
@@ -747,6 +759,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
         // Where the order came from, for the owner's order detail. A store with
         // no channel records the site itself rather than leaving this blank.
         contactMethod: channel ? CHANNEL_LABELS[channel.type] : DIRECT_CONTACT_METHOD,
+        ...(needleChoice && needleId ? { needle: needleId } : {}),
       },
       shipping: {
         address: customer.address,
@@ -886,6 +899,8 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
       // The server-stamped QR PH processing fee, so the seller's copy of the
       // total matches the one the customer saw and the one that was persisted.
       order.paymentFee ?? null,
+      // The needle label the server stamped (never the local option ID).
+      order.customer?.needle ?? null,
     );
 
     clearCart();
@@ -1201,6 +1216,15 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
                     </label>
                   )}
                 </div>
+              )}
+
+              {needleChoice && (
+                <NeedleChoicePicker
+                  config={needleChoice}
+                  value={needleId}
+                  onChange={setNeedleId}
+                  invalid={touched && !needleValid}
+                />
               )}
 
               {/* The buyer's note. Sits after the address and courier — it is

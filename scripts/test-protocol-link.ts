@@ -156,7 +156,7 @@ check("the SPA router sends #protocols/<key> to the Protocols page with the key"
   const app = src("src/storefront/StorefrontApp.tsx");
   assert.ok(/parseProtocolHash\(h\)\) return "protocols"/.test(app), "pageFromHash ignores #protocols/<key>");
   assert.ok(/openKey=\{protocolKey\}/.test(app), "ProtocolsPage is not handed the protocol key");
-  assert.ok(/initialProtocolKey \? "protocols" : "home"/.test(app), "server-route key does not select the page on first render");
+  assert.ok(/initialProtocolKey \? "protocols" :/.test(app), "server-route key does not select the page on first render");
 });
 
 check("the Protocols page opens the linked protocol and renders a share control per row", () => {

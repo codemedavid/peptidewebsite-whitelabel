@@ -25,6 +25,14 @@ import type { PaymentMethod } from "@/storefront/types";
  *  arithmetic can never disagree about what the customer was told. */
 export const QRPH_FEE_PERCENT = 2;
 
+/** A method may override the default rate; invalid configuration keeps 2%. */
+export function qrphFeePercent(method: unknown): number {
+  const rate = (method as { qrphFeePercent?: unknown } | null)?.qrphFeePercent;
+  return typeof rate === "number" && Number.isFinite(rate) && rate >= 0 && rate <= 100
+    ? rate
+    : QRPH_FEE_PERCENT;
+}
+
 /** The checkout line name. Carries the rate so a customer can check the math. */
 export const QRPH_FEE_LABEL = `QR PH processing fee (${QRPH_FEE_PERCENT}%)`;
 
@@ -52,7 +60,7 @@ export function isQrphMethod(method: unknown): boolean {
 }
 
 /**
- * The amount the 2% is charged on: everything the store actually collects —
+ * The amount the configured percentage is charged on: everything the store actually collects —
  * items, less any discount, plus shipping and the admin fee. QR PH takes its
  * cut of the whole transaction, not of the goods alone, which is why the
  * shipping and admin lines are in the base.
@@ -69,8 +77,8 @@ export function paymentFeeBase(parts: PaymentFeeBaseParts): number {
 /** Round to whole centavos. `base * percent / 100` in one step would leave
  *  float dust (2% of ₱1,123 → 22.459999999999997); rounding the numerator
  *  first is the same trick the admin fee's percentage mode uses. */
-function toCentavos(base: number): number {
-  return Math.round(base * QRPH_FEE_PERCENT) / 100;
+function toCentavos(base: number, percent: number): number {
+  return Math.round(base * percent) / 100;
 }
 
 /** The tenant's configured methods, defensively. */
@@ -107,9 +115,10 @@ export function activePaymentFee(
   if (!wanted) return null;
   const method = methodList(methods).find((m) => key(m.name) === wanted);
   if (!method || !isQrphMethod(method)) return null;
-  const amount = toCentavos(Math.max(0, num(base)));
+  const percent = qrphFeePercent(method);
+  const amount = toCentavos(Math.max(0, num(base)), percent);
   if (amount <= 0) return null;
-  return { label: QRPH_FEE_LABEL, amount };
+  return { label: `QR PH processing fee (${percent}%)`, amount };
 }
 
 /**

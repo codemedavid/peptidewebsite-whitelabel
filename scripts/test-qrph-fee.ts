@@ -107,6 +107,30 @@ console.log("\nQR PH processing fee\n");
 
 // ─── The rate and the arithmetic ────────────────────────────────────────────
 
+check("method override charges 3% and labels it consistently", () => {
+  const methods = [method({ name: "QRPH", qrph: true, qrphFeePercent: 3 })];
+  assert.deepStrictEqual(activePaymentFee(methods, "QRPH", 1000, true), {
+    label: "QR PH processing fee (3%)", amount: 30,
+  });
+  assert.strictEqual(activePaymentFee(methods, "QRPH", 1234.57, true)?.amount, 37.04);
+  assert.strictEqual(activePaymentFee(methods, "QRPH", 1000, false), null);
+  assert.strictEqual(activePaymentFee([method({ qrphFeePercent: 3 })], "GCash", 1000, true), null);
+});
+
+check("editable rates support zero and fractional percentages", () => {
+  const methods = (rate: number) => [method({ qrph: true, qrphFeePercent: rate })];
+  assert.strictEqual(activePaymentFee(methods(0), "GCash", 1000, true), null);
+  assert.deepStrictEqual(activePaymentFee(methods(2.5), "GCash", 1000, true), {
+    label: "QR PH processing fee (2.5%)", amount: 25,
+  });
+});
+
+check("invalid method rates retain the default", () => {
+  for (const rate of [-1, 101, NaN, Infinity]) {
+    assert.strictEqual(activePaymentFee([method({ qrph: true, qrphFeePercent: rate })], "GCash", 1000, true)?.amount, 20);
+  }
+});
+
 check("the configured rate is 2%", () => {
   assert.strictEqual(QRPH_FEE_PERCENT, 2);
 });

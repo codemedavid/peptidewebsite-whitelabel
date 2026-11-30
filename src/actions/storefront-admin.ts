@@ -6,6 +6,7 @@ import { getTenantIdOrNull, getTenantSlug } from "@/lib/tenant/headers";
 import { isDemoMode, getDemoBranding } from "@/lib/demo/fixtures";
 import { prisma } from "@/lib/db/prisma";
 import { patchBrandingConfig, updateBrandingConfig } from "@/lib/tenant/branding-config-write";
+import { carryOverProtocolDetails, normalizeProtocolDetails } from "@/lib/storefront/protocol-details";
 import { revalidateTenant } from "@/lib/tenant/revalidate";
 import {
   setStorefrontAdminCookie,
@@ -200,6 +201,9 @@ function normalizeMethods(input: unknown): PaymentMethod[] {
       // The owner's QR PH tag — only persisted when set, so every existing
       // method's stored shape is byte-identical and no store starts charging.
       ...(o.qrph === true ? { qrph: true } : {}),
+      ...(typeof o.qrphFeePercent === "number" && Number.isFinite(o.qrphFeePercent)
+        && o.qrphFeePercent >= 0 && o.qrphFeePercent <= 100
+        ? { qrphFeePercent: o.qrphFeePercent } : {}),
       // Paid Access join-fee account (never offered at checkout); same
       // only-when-set rule so untagged methods keep their stored shape.
       ...(o.paidAccess === true ? { paidAccess: true } : {}),
@@ -227,7 +231,16 @@ export async function savePaymentMethodsAction(methods: unknown): Promise<Action
   const tenantId = ctx.tenantId;
 
   const slug = await getTenantSlug();
-  const paymentMethods = normalizeMethods(methods);
+  if (Array.isArray(methods) && methods.some((m) => {
+    const rate = m?.qrphFeePercent;
+    return rate !== undefined && (typeof rate !== "number" || !Number.isFinite(rate) || rate < 0 || rate > 100);
+  })) return { error: "QR PH processing fee must be between 0 and 100%." };
+  const existing = normalizeMethods((await readConfig(tenantId)).paymentMethods);
+  const paymentMethods = normalizeMethods(methods).map((method) => {
+    // Older admin clients do not send the optional rate. Keep the saved rate.
+    const rate = method.qrphFeePercent ?? existing.find((m) => m.id === method.id)?.qrphFeePercent;
+    return rate === undefined ? method : { ...method, qrphFeePercent: rate };
+  });
   await patchBrandingConfig(tenantId, { paymentMethods });
 
   revalidateTenant(tenantId, slug);
@@ -1254,8 +1267,22 @@ function normalizeProtocols(input: unknown): Protocol[] {
       images,
       image: images[0] ?? "",
       mode: o.mode === "image" ? "image" : "details",
+      ...detailFieldsOf(o),
     };
   });
+}
+
+/** Detail fields worth storing (empty ones are omitted to keep the blob lean). */
+function detailFieldsOf(o: Record<string, unknown>): Partial<Protocol> {
+  const d = normalizeProtocolDetails(o);
+  const out: Partial<Protocol> = {};
+  if (d.summary) out.summary = d.summary;
+  if (d.overview) out.overview = d.overview;
+  if (d.steps.length) out.steps = d.steps;
+  if (d.precautions.length) out.precautions = d.precautions;
+  if (d.storageAfter) out.storageAfter = d.storageAfter;
+  if (d.photo) out.photo = d.photo;
+  return out;
 }
 
 /**
@@ -1291,7 +1318,15 @@ export async function saveProtocolsAction(protocols: unknown): Promise<ActionRes
 
   const slug = await getTenantSlug();
   const normalized = normalizeProtocols(protocols);
-  await patchBrandingConfig(tenantId, { protocols: normalized });
+  // Per-product details (FEATURES.STORE_PROTOCOL_DETAILS, operator grant,
+  // default OFF). Granted → keep what the editor sent. Not granted → ignore any
+  // incoming detail fields and carry the already-saved ones over (matched by
+  // name, under the row lock), so editing the basics never wipes them.
+  const detailsEntitled = isDemoMode() || (await hasFeature(tenantId, FEATURES.STORE_PROTOCOL_DETAILS));
+  await updateBrandingConfig(tenantId, (current) => ({
+    ...current,
+    protocols: detailsEntitled ? normalized : carryOverProtocolDetails(normalized, current.protocols),
+  }));
 
   revalidateTenant(tenantId, slug);
   return { ok: true };

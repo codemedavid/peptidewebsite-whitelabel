@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Brand, Protocol } from "../types";
 import { useStore } from "../store";
 import { uploadStorefrontImageAction } from "@/actions/media";
+import { ProtocolDetailsCare, ProtocolDetailsIntro } from "./ProtocolDetailsFields";
 import { resolveProtocolImages, MAX_PROTOCOL_IMAGES } from "@/lib/storefront/protocol-images";
 import { saveProtocolsNoteAction } from "@/actions/storefront-admin";
 import { OWNER_NOTE_MAX, normalizeOwnerNote } from "@/lib/storefront/linkify";
@@ -11,6 +12,8 @@ import { LinkifiedText } from "../components/LinkifiedText";
 
 export function AdminProtocolsManager({ brand, onBack }: { brand: Brand; onBack: () => void }) {
   const { protocols, setProtocols, categories, toast, setTweak } = useStore();
+  // Per-product detail fields: operator grant only (FEATURES.STORE_PROTOCOL_DETAILS).
+  const hasDetails = brand.protocolDetailsEntitled === true;
   const [list, setList] = useState<Protocol[]>(protocols);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -382,6 +385,10 @@ export function AdminProtocolsManager({ brand, onBack }: { brand: Brand; onBack:
                     </div>
                   </div>
 
+                  {mode === "details" && hasDetails && (
+                    <ProtocolDetailsIntro protocol={p} onChange={(patch) => update(i, patch)} />
+                  )}
+
                   {mode === "details" && (
                   <div className="protocols-pills-grid">
                     <div>
@@ -425,7 +432,7 @@ export function AdminProtocolsManager({ brand, onBack }: { brand: Brand; onBack:
 
                   {mode === "details" && (
                   <div>
-                    <div className="small">Notes (one per line)</div>
+                    <div className="small">{hasDetails ? "Reminders (one per line)" : "Notes (one per line)"}</div>
                     <textarea
                       value={(p.notes || []).join("\n")}
                       placeholder={`Note 1\nNote 2\nNote 3`}
@@ -440,13 +447,17 @@ export function AdminProtocolsManager({ brand, onBack }: { brand: Brand; onBack:
 
                   {mode === "details" && (
                   <div>
-                    <div className="small">Storage instructions</div>
+                    <div className="small">{hasDetails ? "Storage before reconstitution" : "Storage instructions"}</div>
                     <input
                       value={p.storage}
                       placeholder="e.g. Refrigerate at 2-8°C…"
                       onChange={(e) => update(i, { storage: e.target.value })}
                     />
                   </div>
+                  )}
+
+                  {mode === "details" && hasDetails && (
+                    <ProtocolDetailsCare protocol={p} onChange={(patch) => update(i, patch)} />
                   )}
 
                   {mode === "details" && (

@@ -109,6 +109,11 @@ const LAYOUT_SCHEMA = {
       description: "Two-ways \"Ships today\" shelf: compact \"rows\", or the catalog's photo \"cards\".",
     },
     footerStyle: { type: "string", enum: ["columns", "compact"] },
+    uiStyle: {
+      type: "string",
+      enum: ["classic", "glass"],
+      description: "Store-wide surface style: \"classic\" solid, or \"glass\" frosted glass tinted from the store's own colours.",
+    },
     catalogSortStyle: { type: "string", enum: ["classic", "simple"] },
     logoCurve: { type: "number", description: "Logo corner rounding, 0 (square) to 50 (circle)." },
     siteBorder: { type: "boolean", description: "Editorial frame around the whole viewport." },

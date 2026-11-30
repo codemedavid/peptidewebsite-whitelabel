@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Brand, Review } from "../types";
 import { useStore } from "../store";
 import { BackLink } from "../components/BackLink";
+import "./reviews-progress.css";
 import { ReviewViewer } from "../components/ReviewViewer";
 import { imageUrl, imageSrcSet } from "@/lib/media/image-url";
 import { canOpenReviewViewer } from "@/lib/storefront/review-viewer";
@@ -36,7 +37,26 @@ export function ReviewsPage({ brand, onBack }: { brand: Brand; onBack: () => voi
               .filter((p): p is NonNullable<typeof p> => Boolean(p));
             const descStyle = resolveReviewDescStyle(r, brand);
             const zoomable = canOpenReviewViewer(r);
-            const media = (
+            const media = r.beforeImage && r.image ? (
+              // Before / After pair for customer progress posts.
+              <>
+                <div className="review-card__ba">
+                  {[{ src: r.beforeImage, tag: "Before" }, { src: r.image, tag: "After" }].map((p) => (
+                    <figure key={p.tag} className="review-card__ba-side">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imageUrl(p.src, { width: 320 })}
+                        alt={`${p.tag}: ${r.title || "customer progress"}`}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                      <figcaption className="review-card__ba-tag">{p.tag}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+                {r.progress && <div className="review-card__progress">{r.progress}</div>}
+              </>
+            ) : (
               <>
                 {r.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -82,6 +102,7 @@ export function ReviewsPage({ brand, onBack }: { brand: Brand; onBack: () => voi
                   </p>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
                     {r.badge && <span className="review-card__badge">{r.badge}</span>}
+                    {r.progress && !r.beforeImage && <span className="review-card__badge">{r.progress}</span>}
                     {linkedProducts.map((linked) => (
                       <a
                         key={linked.id}

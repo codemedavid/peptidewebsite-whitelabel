@@ -57,6 +57,19 @@ export const FEATURES = {
   // ceiling), so no existing tenant changes behavior on deploy.
   STORE_QRPH_FEE: "storefront.qrph_fee",
   STORE_COURIER_BOOKING: "storefront.courier_booking_link",
+  // Reconstitution Videos page (#videos, /videos/<key> share links): the owner
+  // pastes tutorial LINKS (YouTube etc.), so nothing is hosted. Operator-grantable,
+  // default OFF; once on, the owner still shows/hides the page.
+  STORE_RECON_VIDEOS: "storefront.recon_videos",
+  // Needle size choice at checkout (to-scale comparison, stamped server-side on
+  // the order). Operator-grantable, default OFF; inert until the owner enables it.
+  STORE_NEEDLE_CHOICE: "storefront.needle_choice",
+  // Per-product protocol details: extra structured fields on each protocol
+  // (short description, general info, how-to-use steps, precautions, storage
+  // after reconstitution, product photo). Operator-grantable, default OFF and
+  // outside every plan ceiling; only meaningful with STORE_PROTOCOLS. Not
+  // granted → the fields are stripped server-side and hidden in the editor.
+  STORE_PROTOCOL_DETAILS: "storefront.protocol_details",
   // Promo engine (the 11.11 toolkit). All operator-grantable, default OFF and
   // outside every plan ceiling — each changes what customers PAY, so no tenant
   // gets one by upgrading. Every grant is inert until the owner sets it up.
@@ -419,6 +432,13 @@ export const OPERATOR_GRANTABLE: ReadonlySet<FeatureKey> = new Set([
   // Courier booking link. Default OFF and sold per tenant; a grant is inert
   // until the owner pastes a URL onto one of their couriers.
   FEATURES.STORE_COURIER_BOOKING,
+  // Reconstitution Videos + checkout Needle Size. Default OFF, sold per tenant;
+  // both are inert until the owner adds a video / switches the picker on.
+  FEATURES.STORE_RECON_VIDEOS,
+  FEATURES.STORE_NEEDLE_CHOICE,
+  // Per-product protocol details. Default OFF, sold per tenant; saved details
+  // are kept (never shown) while the grant is off.
+  FEATURES.STORE_PROTOCOL_DETAILS,
   // The promo engine. Default OFF and sold per tenant — each changes what
   // customers pay; every grant is inert until the owner sets the piece up, and
   // placeStorefrontOrderAction re-checks each entitlement before applying it.
@@ -528,11 +548,14 @@ export const FEATURE_META: Record<FeatureKey, FeatureMeta> = {
   [FEATURES.STORE_SMART_CHECKOUT]: { label: "Smart Checkout", description: "Smart Cart & Checkout rules view in the store admin: cart restrictions, checkout validations and custom messages. Off hides the editor and stops saved rules from constraining the cart.", group: "Ecommerce" },
   [FEATURES.STORE_ACCESS_CODE]: { label: "Access code gate", description: "Private-store access code: visitors must enter a code to view the storefront. Off hides the Access Code manager in the store admin and stops the gate from being enforced. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_ADMIN_FEE]: { label: "Admin fee", description: "The flat checkout admin (service) fee, configured per tenant in platform settings → Admin fee. Off hides the section, drops the fee line at checkout and stops orders charging it; saved label/amount are kept for when it's switched back on.", group: "Ecommerce" },
-  [FEATURES.STORE_QRPH_FEE]: { label: "QR PH processing fee", description: "Adds a 2% processing fee at checkout when the customer pays with QR PH, because QR PH charges the merchant a percentage, unlike GCash or a bank transfer. The store owner tags which of their payment methods is the QR PH one (Payment Methods \u2192 QR PH account); untagged methods are never charged. The fee is shown as its own line before the customer places the order and is re-derived server-side at placement. Operator-grantable, default OFF. Granting it changes what customers pay. A grant alone charges nothing until a method is tagged.", group: "Ecommerce" },
+  [FEATURES.STORE_QRPH_FEE]: { label: "QR PH processing fee", description: "Adds a configurable processing fee (default 2%) at checkout when the customer pays with QR PH, because QR PH charges the merchant a percentage, unlike GCash or a bank transfer. The store owner tags which of their payment methods is the QR PH one (Payment Methods \u2192 QR PH account); untagged methods are never charged. The fee is shown as its own line before the customer places the order and is re-derived server-side at placement. Operator-grantable, default OFF. Granting it changes what customers pay. A grant alone charges nothing until a method is tagged.", group: "Ecommerce" },
   [FEATURES.STORE_MADE_TO_ORDER]: { label: "Made-to-order products", description: "Lets the store owner mark a product \u201cMade to order\u201d: it is manufactured after the order is placed, so it sells with no inventory at all: never \u201cSold out\u201d, no cart cap, and confirming an order does not deduct stock. Set per product in the product editor and in Inventory, so a store can mix made-to-order items with stocked ones. Products the owner has not marked keep their normal stock gate. Operator-grantable, default OFF. Granting it removes an inventory safeguard; revoking it puts every marked product straight back on the stock gate.", group: "Catalog" },
   [FEATURES.STORE_CUSTOMER_ACCOUNTS]: { label: "Customer accounts", description: "Shoppers can create an account on the storefront (name, email, password), sign in, and open My Account to see their own order history, statuses and tracking. Orders placed while signed in are linked to the account; guest checkout keeps working. The store owner gets a Customers list in the store admin (with disable/enable). Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_BUYER_CONTACT]: { label: "Buyer contact & updates", description: "On every order (website + app), the admin picks where the buyer contacted them (WhatsApp number, or Telegram @username or number), and it is remembered for that buyer's next orders. Each status gets a ready-to-send update message (courier + tracking number once shipped) that opens straight in that chat. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_COURIER_BOOKING]: { label: "Courier booking link", description: "Lets the store owner put a booking / delivery form URL on a courier (Couriers \u2192 edit \u2192 Booking form link, e.g. a Lalamove form). At checkout, picking that courier shows a card linking to the form before the customer places their order; picking any other courier hides it. Not an API integration: nothing is booked or quoted automatically. Operator-grantable, default OFF; inert until a URL is saved.", group: "Ecommerce" },
+  [FEATURES.STORE_RECON_VIDEOS]: { label: "Reconstitution videos", description: "A Reconstitution Videos page on the storefront: the store owner pastes tutorial links (YouTube, Vimeo, Facebook, TikTok, Google Drive or an .mp4), connects each to products, and writes safety reminders. Nothing is uploaded or hosted. Each video gets its own share link (/videos/<name>) with a chat preview, and connected products show a \u201cHow to reconstitute\u201d button. Operator-grantable, default OFF; the owner still shows/hides the page.", group: "Catalog" },
+  [FEATURES.STORE_PROTOCOL_DETAILS]: { label: "Protocol details per product", description: "Adds structured fields to every protocol guide: short description, general information, step-by-step how to use, precautions / warnings, storage after reconstitution, and an uploaded product photo, on top of the dosage, schedule, reminders, storage and images every protocol already has. Needs the Protocols feature. Operator-grantable, default OFF; when off the extra fields are hidden in the editor and never reach the storefront, but anything already saved is kept for when it is switched back on.", group: "Catalog" },
+  [FEATURES.STORE_NEEDLE_CHOICE]: { label: "Needle size choice", description: "Asks the customer at checkout which needle length they want (default 8 mm or 1/2 inch / 13 mm), with the options drawn to scale side by side and labelled in mm and inches, plus an optional real photo. The choice is checked against the store's own options on the server and shows on the order. Operator-grantable, default OFF; inert until the owner switches it on in the store admin.", group: "Ecommerce" },
   [FEATURES.STORE_TRACK_NOTE]: { label: "Delivery note", description: "The Track Order page's delivery-estimates card (region → estimate rows), edited by the store owner in the store admin. Business/Automated exclusive; off locks the editor tile and hides the card. Operator-grantable for legacy Starter stores.", group: "Ecommerce" },
   [FEATURES.STORE_TIMELINE]: { label: "Timeline", description: "An owner-written timeline (e.g. a group-buy schedule: orders open → close → arrives → ships) with the current step highlighted. The store owner edits the steps in the store admin's Timeline editor and picks where it shows: the Track Order page, the hero section, or both. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_VOUCHER_LADDER]: { label: "Voucher ladder", description: "Promo codes the owner marks \"Show in cart\" appear in the cart as spend targets (\"Spend ₱1,200 more for ₱300 off\") with a progress bar, and the best one the cart qualifies for is applied automatically. Operator-grantable, default OFF.", group: "Ecommerce" },

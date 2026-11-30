@@ -64,6 +64,15 @@ export function buildStorefrontNav(brand: Brand): NavItem[] {
     nav.push({ label: "Resellers", href: "#merchant" });
   }
 
+  // Reconstitution Videos — operator-granted, and only once a video exists
+  // (isPageVisible owns that). Sits before Reviews like the calculator.
+  if (isPageVisible(brand, "videos") && !nav.some((i) => i.href === "#videos")) {
+    const reviewsIdx = nav.findIndex((i) => i.href === "#reviews");
+    const link = { label: "Videos", href: "#videos" };
+    if (reviewsIdx >= 0) nav.splice(reviewsIdx, 0, link);
+    else nav.push(link);
+  }
+
   if (brand.showPageCalculator !== false && !nav.some((i) => i.href === "#calculator")) {
     const reviewsIdx = nav.findIndex((i) => i.href === "#reviews");
     const link = { label: "Calculator", href: "#calculator" };

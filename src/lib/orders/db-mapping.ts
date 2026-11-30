@@ -189,6 +189,10 @@ export function normalizeOrderInput(input: unknown): Order {
       ...(str(c.whatsapp, 60).trim() ? { whatsapp: str(c.whatsapp, 60).trim() } : {}),
       ...(str(c.whatsappName, 120).trim() ? { whatsappName: str(c.whatsappName, 120).trim() } : {}),
       contactMethod: str(c.contactMethod, 60),
+      // Needle size (FEATURES.STORE_NEEDLE_CHOICE). From checkout this is the
+      // option ID; placeStorefrontOrderAction swaps it for the owner's label
+      // (resolveNeedleForOrder) or drops it. Stored rows carry the label.
+      ...(str(c.needle, 80).trim() ? { needle: str(c.needle, 80).trim() } : {}),
       // Admin-recorded chat the buyer reached the store on. Kept for stored
       // rows; placeStorefrontOrderAction strips it from checkout payloads.
       ...(reachedVia ? { reachedVia } : {}),

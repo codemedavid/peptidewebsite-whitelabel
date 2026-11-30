@@ -1,0 +1,52 @@
+/* Store-admin: Reconstitution Videos + Needle Size Choice panels. */
+.ih-error { margin-top: 6px; color: #c0392b; font-size: 12px; font-weight: 600; }
+.ih-dirty {
+  margin: -6px 0 12px; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
+  background: color-mix(in srgb, #f5a524 16%, transparent); color: #8a5a00;
+}
+.ih-preview {
+  display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 8px;
+  border-radius: 12px; border: 1px solid var(--brand-border, rgba(0,0,0,0.12)); font-size: 13px;
+}
+.ih-preview img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; }
+.ih-preview__blank {
+  width: 96px; height: 54px; border-radius: 8px; flex: none; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--brand-accent, #666) 18%, transparent); color: var(--brand-accent, #444);
+}
+.ih-picklist {
+  max-height: 200px; overflow-y: auto; display: grid; gap: 2px; padding: 8px;
+  border: 1px solid var(--brand-border, rgba(0,0,0,0.12)); border-radius: 10px;
+}
+.ih-pick { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 6px; border-radius: 6px; cursor: pointer; }
+.ih-pick.is-on { background: color-mix(in srgb, var(--brand-accent, #666) 12%, transparent); }
+
+.ih-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ih-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start;
+  padding: 10px; border-radius: 12px; border: 1px solid var(--brand-border, rgba(0,0,0,0.12));
+}
+.ih-row__thumb { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; }
+.ih-row__main { display: grid; gap: 4px; min-width: 0; }
+.ih-row__title { font-size: 14px; }
+.ih-row__meta { font-size: 12px; color: var(--brand-text-muted, #666); }
+.ih-row__tools { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 92px; }
+.ih-share { display: flex; gap: 6px; margin-top: 4px; }
+.ih-share__url { flex: 1; min-width: 0; font-size: 12px !important; padding: 6px 10px !important; }
+.ih-share__btn { flex: none; padding: 6px 12px !important; font-size: 12px !important; }
+
+.ih-needle-rows { display: grid; gap: 8px; margin-bottom: 8px; }
+.ih-needle-row { display: grid; grid-template-columns: 1.3fr 90px 1.3fr auto; gap: 8px; align-items: center; }
+
+@media (max-width: 560px) {
+  .ih-row { grid-template-columns: 1fr; }
+  .ih-row__tools { justify-content: flex-start; max-width: none; }
+  .ih-needle-row { grid-template-columns: 1fr 80px; }
+}
+
+/* Recon videos: upload a file instead of pasting a link. */
+.ih-upload { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.ih-upload__or { font-size: 12px; font-weight: 600; opacity: 0.6; text-transform: uppercase; letter-spacing: 0.06em; }
+.ih-upload__btn { cursor: pointer; }
+.ih-upload__btn:focus-within { outline: 2px solid var(--brand-accent, #444); outline-offset: 2px; }
+.ih-upload__btn.is-busy { cursor: progress; opacity: 0.75; }
+.ih-upload__bar { flex: 1 1 160px; height: 8px; accent-color: var(--brand-accent, #444); }

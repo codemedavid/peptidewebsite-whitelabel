@@ -9,6 +9,8 @@
 
 import { useState } from "react";
 import "@/storefront/storefront.css";
+import "@/storefront/glass.css";
+import { uiStyleAttr } from "@/lib/storefront/ui-style";
 import "@/storefront/boutique.css";
 import "@/storefront/editorial.css";
 import "@/storefront/showcase.css";
@@ -97,7 +99,12 @@ export function StorefrontLivePreview({ brand }: { brand: Brand }) {
 
       <div className="max-h-[640px] overflow-y-auto overflow-x-hidden rounded-[var(--radius)] border border-border">
         <StoreProvider brand={brand}>
-          <div className="sf-root" style={brandVars(brand)} data-sf-frame={brand.siteBorder ? "on" : undefined}>
+          <div
+            className="sf-root"
+            style={brandVars(brand)}
+            data-sf-frame={brand.siteBorder ? "on" : undefined}
+            data-sf-ui={uiStyleAttr(brand.uiStyle)}
+          >
             <TextColorsStyle textColors={brand.textColors} />
             {brand.showHeader !== false && (
               <Header brand={brand} cartCount={0} onShopClick={goHome} />

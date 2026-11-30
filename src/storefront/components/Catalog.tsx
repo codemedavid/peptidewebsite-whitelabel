@@ -35,6 +35,8 @@ import { buildProductDetail } from "@/lib/storefront/product-detail";
 import { ShareProductButton } from "./ShareProductButton";
 import { useProductDetail } from "./useProductDetail";
 import { resolveReviewDescStyle, reviewsForProduct } from "@/lib/storefront/reviews";
+import { videoHash, videoLinkKeys } from "@/lib/storefront/recon-videos";
+import "./howto-link.css";
 import { canOpenReviewViewer } from "@/lib/storefront/review-viewer";
 import { ReviewViewer } from "./ReviewViewer";
 import { QtyField } from "./QtyField";
@@ -756,6 +758,14 @@ export function ProductDetailModal({
   // Testimonials the owner connected to THIS product. A review may name several
   // products, so the same testimonial can appear under each of them.
   const productReviews = reviewsForProduct(brand.reviews ?? [], product.id);
+  // "How to reconstitute" — the first tutorial connected to this product, linked
+  // by its share key so the Videos page opens scrolled to it.
+  const howToKey = (() => {
+    if (!brand.showPageVideos) return null;
+    const videos = brand.reconVideos ?? [];
+    const idx = videos.findIndex((v) => v.productIds.includes(product.id));
+    return idx >= 0 ? videoLinkKeys(videos)[idx] : null;
+  })();
   const [qty, setQty] = useState(1);
   // A testimonial the customer asked to see large. The thumb below is 56px —
   // unreadable for the chat screenshots owners actually upload.
@@ -891,6 +901,13 @@ export function ProductDetailModal({
 
             {detail.description && (
               <p className="sf-detail__desc">{detail.description}</p>
+            )}
+
+            {howToKey && (
+              <a className="sf-detail__howto" href={videoHash(howToKey)} onClick={() => onClose()}>
+                <span className="sf-detail__howto-ico" aria-hidden>▶</span>
+                How to reconstitute
+              </a>
             )}
 
             {productReviews.length > 0 && (

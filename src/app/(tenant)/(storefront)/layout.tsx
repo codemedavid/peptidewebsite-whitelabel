@@ -35,6 +35,7 @@ import "@/storefront/section-background.css";
 import "@/storefront/intl-local.css";
 import "@/storefront/announcement-popup.css";
 import "@/storefront/promo-engine.css";
+import "@/storefront/glass.css";
 // Imported last so the splash rules never land in storefront.css's cascade
 // (see brand-splash.css header: that file has a recorded override hazard).
 import "@/storefront/brand-splash.css";
@@ -213,9 +214,13 @@ export default async function StorefrontLayout({
   // that same app (see p/[slug]/page.tsx) — without this they would paint the
   // full storefront INSIDE the legacy header, which is the first thing a
   // customer sees when an owner sends them a product.
-  // `/protocols/<key>` share links render it too (protocols/[slug]/page.tsx).
+  // `/protocols/<key>` and `/videos/<key>` share links render it too
+  // (protocols/[slug]/page.tsx, videos/[slug]/page.tsx).
   const isStorefrontHome =
-    pathname === "/" || pathname.startsWith("/p/") || pathname.startsWith("/protocols/");
+    pathname === "/" ||
+    pathname.startsWith("/p/") ||
+    pathname.startsWith("/protocols/") ||
+    pathname.startsWith("/videos/");
 
   // "Get our app" bar (lib/storefront/app-promo.ts): the owner's switch, and
   // only while the store's customer app is open. Checked live, below the walls.

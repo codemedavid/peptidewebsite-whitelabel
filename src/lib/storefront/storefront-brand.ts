@@ -1,6 +1,9 @@
 import "server-only";
 
 import { unstable_cache } from "next/cache";
+import { normalizeReconPage, normalizeReconVideos } from "@/lib/storefront/recon-videos";
+import { normalizeNeedleChoice } from "@/lib/storefront/needle-choice";
+import { stripProtocolDetails } from "@/lib/storefront/protocol-details";
 import { getTenantContext } from "@/lib/tenant/context";
 import { gbPaymentModeFor } from "@/lib/storefront/gb-payment-mode";
 import { normalizeGroupBuyInvoice } from "@/lib/storefront/gb-invoice";
@@ -310,6 +313,29 @@ export async function loadStorefrontBrand(
   const protocolsEntitled = has(FEATURES.STORE_PROTOCOLS);
   brand.protocolsEntitled = protocolsEntitled;
   brand.showPageProtocols = resolveEntitledPage(protocolsEntitled, config.showPageProtocols);
+  // Per-product protocol details (operator grant, default OFF). Not granted →
+  // the extra fields never leave the server; saved ones stay in the config.
+  const protocolDetailsEntitled = has(FEATURES.STORE_PROTOCOL_DETAILS);
+  brand.protocolDetailsEntitled = protocolDetailsEntitled;
+  if (!protocolDetailsEntitled && Array.isArray(config.protocols)) {
+    brand.protocols = stripProtocolDetails(config.protocols);
+  }
+
+  // Reconstitution Videos: operator grant AND owner toggle AND at least one
+  // video (so the nav never links to an empty page). Links only — nothing hosted.
+  const reconVideosEntitled = has(FEATURES.STORE_RECON_VIDEOS);
+  brand.reconVideosEntitled = reconVideosEntitled;
+  brand.reconVideos = reconVideosEntitled ? normalizeReconVideos(config.reconVideos) : [];
+  brand.reconVideosPage = normalizeReconPage(config.reconVideosPage);
+  brand.showPageVideos =
+    resolveEntitledPage(reconVideosEntitled, config.showPageVideos as boolean | undefined) &&
+    brand.reconVideos.length > 0;
+
+  // Checkout needle-size picker. Not entitled → the config never ships, so the
+  // checkout can't render it; placement re-checks the grant server-side.
+  const needleChoiceEntitled = has(FEATURES.STORE_NEEDLE_CHOICE);
+  brand.needleChoiceEntitled = needleChoiceEntitled;
+  brand.needleChoice = needleChoiceEntitled ? normalizeNeedleChoice(config.needleChoice) : undefined;
 
   // Articles page: the blog entitlement (FEATURES.SITE_BLOG) AND the owner's
   // toggle AND at least one published post, so the nav never links to an empty

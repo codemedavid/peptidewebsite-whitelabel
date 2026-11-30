@@ -430,6 +430,9 @@ export function buildOrderMessage(
   // the messaged total must equal what was persisted. Appended LAST rather than
   // grouped with the other fees so no existing positional caller shifts.
   paymentFee?: { label: string; amount: number } | null,
+  // The server-stamped needle size label (FEATURES.STORE_NEEDLE_CHOICE), so the
+  // seller packs the right syringes straight from the chat. Appended last.
+  needle?: string | null,
 ): string {
   const currency = brand.currency || lines[0]?.product.currency || "";
   const items = lines
@@ -497,6 +500,7 @@ export function buildOrderMessage(
   const noteLines = customerNote.trim()
     ? ["", "Customer note:", customerNote.trim()]
     : [];
+  const needleLines = needle?.trim() ? ["", `Needle size: ${needle.trim()}`] : [];
 
   const paymentLines = payment
     ? [
@@ -525,6 +529,7 @@ export function buildOrderMessage(
     ...(customer.whatsappName?.trim() ? [`WhatsApp name: ${customer.whatsappName.trim()}`] : []),
     ...(customer.whatsapp?.trim() ? [`WhatsApp: ${customer.whatsapp.trim()}`] : []),
     `Ship to: ${ship || "—"}`,
+    ...needleLines,
     ...noteLines,
     ...paymentLines,
   ].join("\n");

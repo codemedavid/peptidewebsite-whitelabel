@@ -26,6 +26,7 @@ import {
   runBridgedAction,
 } from "../src/lib/mobile/admin-bridge";
 import * as storefrontAdmin from "../src/actions/storefront-admin";
+import * as infoHub from "../src/actions/info-hub";
 import type { MobileContext } from "../src/lib/mobile/auth";
 
 let passed = 0;
@@ -115,6 +116,11 @@ async function main() {
     for (const [name, fn] of Object.entries({ ...BRIDGED_ACTIONS, ...FORM_ACTIONS })) {
       assert.equal(typeof fn, "function", name);
     }
+  });
+  await test("info-hub managers are reachable (videos, needle, video upload ticket)", () => {
+    assert.equal(lookupAction(BRIDGED_ACTIONS, "saveReconVideosAction"), infoHub.saveReconVideosAction);
+    assert.equal(lookupAction(BRIDGED_ACTIONS, "saveNeedleChoiceAction"), infoHub.saveNeedleChoiceAction);
+    assert.equal(lookupAction(BRIDGED_ACTIONS, "getReconVideoUploadAuthAction"), infoHub.getReconVideoUploadAuthAction);
   });
   const NEVER = [
     // sign-in / session

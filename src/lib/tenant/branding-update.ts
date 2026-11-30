@@ -31,6 +31,7 @@
 // Pure + JSON-safe (no Prisma, no React) so the route, a script and the test all
 // share one contract. Covered by npm run test:branding-update.
 
+import { UI_STYLES } from "@/lib/storefront/ui-style";
 import { contrastRatio, hexToHslTriple } from "@/lib/theme/color";
 import { THEME_PRESETS } from "@/lib/theme/presets";
 import { MAX_BORDER_WIDTH } from "@/lib/storefront/brand-border";
@@ -165,6 +166,7 @@ const LAYOUT_ENUMS: Record<string, readonly string[]> = {
   heroTitleSize: ["sm", "md", "lg", "xl"],
   heroBodySize: ["sm", "md", "lg"],
   footerStyle: ["columns", "compact"],
+  uiStyle: [...UI_STYLES],
   catalogSortStyle: ["classic", "simple"],
   // Owner-selectable home layout. "two-ways" additionally needs the operator
   // grant at render (resolveHomeLayout) — the allow-list only decides what may

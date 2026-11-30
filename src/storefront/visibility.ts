@@ -22,6 +22,8 @@ export const MODULE_FEATURE: Record<string, FeatureKey> = {
   reviews: FEATURES.STORE_REVIEWS,
   lab: FEATURES.STORE_COA,
   proto: FEATURES.STORE_PROTOCOLS,
+  videos: FEATURES.STORE_RECON_VIDEOS,
+  needle: FEATURES.STORE_NEEDLE_CHOICE,
   articles: FEATURES.SITE_BLOG,
   assessments: FEATURES.STORE_ASSESSMENT,
   timeline: FEATURES.STORE_TIMELINE,
@@ -44,6 +46,9 @@ const PAGE_TOGGLE: Record<string, (b: Brand) => boolean> = {
   coa: (b) => b.showPageCOA !== false,
   protocols: (b) => b.showPageProtocols !== false,
   calculator: (b) => b.showPageCalculator !== false,
+  // Reconstitution Videos. Server-derived (grant AND owner toggle AND ≥1
+  // video); undefined → hidden, fail closed.
+  videos: (b) => b.showPageVideos === true,
   reviews: (b) => b.showPageReviews !== false,
   // Default OFF — the wholesale page only exists for tenants that opt in.
   merchant: (b) => b.showPageMerchant === true,
@@ -104,6 +109,10 @@ const ADMIN_VIEW_TOGGLE: Record<string, (b: Brand) => boolean> = {
   // existed — the owner toggle alone decided, on every plan.
   lab: (b) => b.showPageCOA !== false,
   proto: (b) => b.showPageProtocols !== false,
+  // Video + needle managers follow the operator grant only — the owner must be
+  // able to add the first video while the page is still empty/hidden.
+  videos: (b) => b.reconVideosEntitled === true,
+  needle: (b) => b.needleChoiceEntitled === true,
   reviews: (b) => b.showPageReviews !== false,
   // Not tied to a storefront page — a direct super-admin switch. On for every
   // package by default; flips off per tenant from the branding editor.

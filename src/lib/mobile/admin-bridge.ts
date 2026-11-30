@@ -21,6 +21,7 @@ import * as assessment from "@/actions/assessment";
 import * as intlLocal from "@/actions/intl-local";
 import * as accountGate from "@/actions/account-gate";
 import * as contactMethods from "@/actions/contact-methods";
+import * as infoHub from "@/actions/info-hub";
 import type { MobileContext } from "./auth";
 import { isAdminSubject } from "./sessions";
 
@@ -86,6 +87,14 @@ export const BRIDGED_ACTIONS: Readonly<Record<string, AnyAction>> = Object.freez
   saveReviewsAction: storefrontAdmin.saveReviewsAction,
   saveProtocolsAction: storefrontAdmin.saveProtocolsAction,
   saveProtocolsNoteAction: storefrontAdmin.saveProtocolsNoteAction,
+
+  // actions/info-hub.ts — Reconstitution Videos ("videos") + Needle size choice
+  // ("needle"). Each re-checks its staff permission AND its operator grant.
+  // The upload ticket only signs a tenant-folder ImageKit upload; the phone
+  // sends the video bytes straight to ImageKit.
+  saveReconVideosAction: infoHub.saveReconVideosAction,
+  getReconVideoUploadAuthAction: infoHub.getReconVideoUploadAuthAction,
+  saveNeedleChoiceAction: infoHub.saveNeedleChoiceAction,
 
   // actions/products.ts
   listProductsAction: products.listProductsAction,

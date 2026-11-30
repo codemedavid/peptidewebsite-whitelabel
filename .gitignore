@@ -30,7 +30,9 @@ inspiration/
 
 # local build output + raw video assets (too large for git)
 .next-*/
-videos/
+# Root-anchored: an unanchored "videos/" also hid the storefront route
+# src/app/(tenant)/(storefront)/videos/[slug] (recon-video share links).
+/videos/
 
 # Local scratch from agent sessions (member/order dumps, build output)
 /private/

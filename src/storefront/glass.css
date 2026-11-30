@@ -1,0 +1,229 @@
+/* =========================================================
+   Glass UI style (Brand.uiStyle: "glass", src/lib/storefront/ui-style.ts)
+
+   Frosted-glass storefront, first built for vrjonina, reusable on ANY theme:
+   every colour here is derived from the tenant's --brand-* tokens with
+   color-mix(), so a pink, green, cream or dark palette each gets its own
+   tinted glass with no per-tenant CSS.
+
+   Scope: every rule sits under .sf-root[data-sf-ui="glass"], which (a) keeps
+   it entirely off classic tenants (no attribute → nothing here matches) and
+   (b) outranks the same-named .sf-root .x rules in storefront.css, so the
+   small-screen polish blocks there can't silently undo it
+   (see storefront-css-cascade-hazard).
+
+   Performance: backdrop-filter is reserved for surfaces that float OVER
+   content (header, sticky bars, drawers, pop-ups). Cards and chips sit on the
+   smooth ambient wash, where translucency alone reads as frosted, so they
+   skip the blur and a long catalog stays cheap to scroll on phones.
+   ========================================================= */
+
+.sf-root[data-sf-ui="glass"] {
+  /* Fills: the surface colour at three opacities. */
+  --glass-fill: color-mix(in oklab, var(--brand-surface) 58%, transparent);
+  --glass-fill-strong: color-mix(in oklab, var(--brand-surface) 76%, transparent);
+  --glass-fill-soft: color-mix(in oklab, var(--brand-surface) 40%, transparent);
+  /* Overlay panes (cart, menu, pop-ups) tint from the page background so a
+     drawer reads as part of the same room. */
+  --glass-pane: color-mix(in oklab, var(--brand-background) 74%, transparent);
+  /* Edge light: a lighter version of the surface, so a dark theme gets a
+     soft grey rim rather than a hard white one. */
+  --glass-highlight: color-mix(in oklab, color-mix(in oklab, var(--brand-surface) 35%, white) 55%, transparent);
+  --glass-edge: color-mix(in oklab, var(--brand-border) 55%, var(--glass-highlight));
+  --glass-blur: blur(20px) saturate(170%);
+  --glass-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 14px 34px -18px color-mix(in oklab, var(--brand-main) 38%, transparent);
+  --glass-shadow-lift:
+    inset 0 1px 0 var(--glass-highlight),
+    0 22px 48px -20px color-mix(in oklab, var(--brand-main) 48%, transparent);
+
+  position: relative;
+  isolation: isolate;
+}
+
+/* Ambient wash behind the whole store: three soft glows in the brand's own
+   colours. A fixed pseudo-element (not background-attachment: fixed, which
+   iOS ignores and repaints on scroll) composited once, never animated. */
+.sf-root[data-sf-ui="glass"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(46vmax 46vmax at 4% 2%, color-mix(in oklab, var(--brand-main) 40%, transparent), transparent 70%),
+    radial-gradient(40vmax 40vmax at 100% 26%, color-mix(in oklab, var(--brand-accent) 48%, transparent), transparent 70%),
+    radial-gradient(38vmax 38vmax at 30% 70%, color-mix(in oklab, var(--brand-button-2) 55%, transparent), transparent 70%),
+    radial-gradient(54vmax 54vmax at 76% 108%, color-mix(in oklab, var(--brand-button) 24%, transparent), transparent 72%),
+    var(--brand-background);
+}
+
+/* ---------- Floating bars: header, category bar, section tabs ---------- */
+.sf-root[data-sf-ui="glass"] .site-header {
+  background: color-mix(in oklab, var(--brand-header, var(--brand-surface)) 62%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-bottom: var(--brand-border-width) solid var(--glass-edge);
+  box-shadow: 0 10px 30px -24px color-mix(in oklab, var(--brand-main) 60%, transparent);
+}
+.sf-root[data-sf-ui="glass"] .categories,
+.sf-root[data-sf-ui="glass"] .catsec-nav {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge);
+}
+
+/* ---------- Hero: let the ambient wash show through ---------- */
+.sf-root[data-sf-ui="glass"] .hero__bg {
+  background: radial-gradient(60% 55% at 50% 40%, color-mix(in oklab, var(--brand-accent) 16%, transparent), transparent 72%);
+}
+.sf-root[data-sf-ui="glass"] .hero__bg::before {
+  border-color: var(--glass-edge);
+}
+.sf-root[data-sf-ui="glass"] .hero__logo-card {
+  background: var(--glass-fill-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: var(--brand-border-width) solid var(--glass-edge);
+  box-shadow: var(--glass-shadow-lift);
+}
+
+/* ---------- Buttons ---------- */
+/* Primary keeps the brand gradient and gains a glossy top sheen. */
+.sf-root[data-sf-ui="glass"] .btn-primary {
+  background:
+    linear-gradient(180deg, color-mix(in oklab, white 22%, transparent), transparent 55%),
+    linear-gradient(135deg, var(--brand-button) 0%, var(--brand-button-2) 100%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 40%, transparent),
+    0 10px 24px -10px color-mix(in oklab, var(--brand-button) 65%, transparent);
+}
+.sf-root[data-sf-ui="glass"] .btn-primary:hover {
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, white 45%, transparent),
+    0 14px 30px -10px color-mix(in oklab, var(--brand-button) 75%, transparent);
+}
+.sf-root[data-sf-ui="glass"] .btn-secondary {
+  background: var(--glass-fill);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+.sf-root[data-sf-ui="glass"] .btn-secondary:hover {
+  background: var(--glass-fill-strong);
+}
+
+/* ---------- Chips / filter pills ---------- */
+.sf-root[data-sf-ui="glass"] .chip:not(.is-active) {
+  background: var(--glass-fill-soft);
+  border-color: var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.sf-root[data-sf-ui="glass"] .chip:not(.is-active):hover {
+  background: var(--glass-fill-strong);
+}
+
+/* ---------- Cards ---------- */
+/* Classic cards and Card Studio cards on a flat/glass surface go frosted.
+   A studio card on a gradient or neumorphic surface keeps its own look:
+   that is an explicit owner choice. --cd-bg (when set) is honoured, so a
+   custom card colour becomes a tinted glass of that colour. */
+.sf-root[data-sf-ui="glass"] .card,
+.sf-root[data-sf-ui="glass"] .product-card:not([data-cd-surface="gradient"]):not([data-cd-surface="neumorphic"]) {
+  background: color-mix(in oklab, var(--cd-bg, var(--brand-surface)) 60%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+}
+.sf-root[data-sf-ui="glass"] .product-card:not([data-cd-surface="gradient"]):not([data-cd-surface="neumorphic"]):hover {
+  box-shadow: var(--glass-shadow-lift);
+}
+.sf-root[data-sf-ui="glass"] .product-card__media {
+  background: linear-gradient(140deg, color-mix(in oklab, var(--brand-surface) 70%, transparent), color-mix(in oklab, var(--brand-main) 8%, transparent));
+}
+
+/* ---------- Inputs ---------- */
+.sf-root[data-sf-ui="glass"] .input-wrap,
+.sf-root[data-sf-ui="glass"] .sf-cart__field input,
+.sf-root[data-sf-ui="glass"] .sf-cart__field textarea,
+.sf-root[data-sf-ui="glass"] .sf-cart__field select {
+  background: var(--glass-fill-strong);
+  border-color: var(--glass-edge);
+}
+
+/* ---------- Overlay panes: cart drawer, mobile menu, pop-ups ---------- */
+.sf-root[data-sf-ui="glass"] .sf-cart__scrim,
+.sf-root[data-sf-ui="glass"] .sf-detail-overlay {
+  background: color-mix(in oklab, var(--brand-text) 30%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.sf-root[data-sf-ui="glass"] .sf-cart__panel,
+.sf-root[data-sf-ui="glass"] .site-header__panel {
+  background: var(--glass-pane);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-left: var(--brand-border-width) solid var(--glass-edge);
+  box-shadow: inset 1px 0 0 var(--glass-highlight), -30px 0 60px -30px color-mix(in oklab, var(--brand-main) 45%, transparent);
+}
+.sf-root[data-sf-ui="glass"] .sf-cart__head {
+  border-bottom-color: var(--glass-edge);
+}
+.sf-root[data-sf-ui="glass"] .sf-detail,
+.sf-root[data-sf-ui="glass"] .sf-notice {
+  background: color-mix(in oklab, var(--brand-surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: var(--brand-border-width) solid var(--glass-edge);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 30px 70px -24px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- Footers ---------- */
+/* Columns footer: a frosted shelf. */
+.sf-root[data-sf-ui="glass"] .site-footer:not(.site-footer--compact) {
+  background: var(--glass-fill);
+  border-top: var(--brand-border-width) solid var(--glass-edge);
+}
+/* Compact footer stays dark on every palette (its contract), but becomes
+   smoked glass with a brand-coloured glow along its top edge. */
+.sf-root[data-sf-ui="glass"] .site-footer--compact {
+  background:
+    radial-gradient(70% 120% at 50% 0%, color-mix(in oklab, var(--brand-main) 22%, transparent), transparent 70%),
+    color-mix(in oklab, #0b0b0d 86%, transparent);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-top: 1px solid color-mix(in oklab, var(--brand-accent) 40%, transparent);
+}
+
+/* ---------- Fallbacks ---------- */
+/* No backdrop-filter (older browsers): floating panes go near-solid so text
+   over scrolling content stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sf-root[data-sf-ui="glass"] .site-header,
+  .sf-root[data-sf-ui="glass"] .categories,
+  .sf-root[data-sf-ui="glass"] .catsec-nav,
+  .sf-root[data-sf-ui="glass"] .sf-cart__panel,
+  .sf-root[data-sf-ui="glass"] .site-header__panel,
+  .sf-root[data-sf-ui="glass"] .sf-detail,
+  .sf-root[data-sf-ui="glass"] .sf-notice {
+    background: color-mix(in oklab, var(--brand-surface) 96%, transparent);
+  }
+}
+/* Visitors who ask the OS for less transparency get solid surfaces with the
+   same edges and shadows. */
+@media (prefers-reduced-transparency: reduce) {
+  .sf-root[data-sf-ui="glass"] {
+    --glass-fill: var(--brand-surface);
+    --glass-fill-strong: var(--brand-surface);
+    --glass-fill-soft: var(--brand-surface);
+    --glass-pane: var(--brand-background);
+  }
+  .sf-root[data-sf-ui="glass"] .card,
+  .sf-root[data-sf-ui="glass"] .product-card:not([data-cd-surface="gradient"]):not([data-cd-surface="neumorphic"]),
+  .sf-root[data-sf-ui="glass"] .sf-detail,
+  .sf-root[data-sf-ui="glass"] .sf-notice {
+    background: var(--cd-bg, var(--brand-surface));
+  }
+}
