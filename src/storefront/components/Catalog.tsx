@@ -26,7 +26,7 @@ import {
 } from "@/lib/storefront/variations";
 import { isOptionOutOfStock, productOutOfStock } from "@/lib/storefront/inventory";
 import { isMadeToOrder, MADE_TO_ORDER_LABEL } from "@/lib/storefront/made-to-order";
-import { roundKitProgress, type KitProgress } from "@/lib/storefront/gb-moq-kits";
+import { shopperKitProgress, type KitProgress } from "@/lib/storefront/gb-moq-kits";
 import { KitProgressBar } from "./KitProgress";
 import { buildProductCta } from "@/lib/storefront/product-cta";
 import { resolveSaleView } from "@/lib/storefront/sale";
@@ -1198,7 +1198,7 @@ export function Catalog({
               storeClosed={storeClosed}
               storeName={brand.name}
               preselectOption={brand.variationPreselect}
-              kit={roundKitProgress(p, brand.groupBuyBanner)}
+              kit={shopperKitProgress(p, brand.groupBuyBanner, brand.groupBuyContent)}
               onAdd={(qty, variation) => onAddToCart(p, qty, variation)}
               onOpenDetail={() => openDetail(p)}
             />

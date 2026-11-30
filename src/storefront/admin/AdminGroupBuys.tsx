@@ -1063,6 +1063,8 @@ function StorefrontCopyModal({
   const [steps, setSteps] = useState<string[]>(initial.steps);
   const [terms, setTerms] = useState(initial.terms);
   const [joinLabel, setJoinLabel] = useState(initial.joinLabel);
+  const [showCoaNote, setShowCoaNote] = useState(initial.showCoaNote);
+  const [showKitProgress, setShowKitProgress] = useState(initial.showKitProgress);
 
   const setStep = (i: number, value: string) =>
     setSteps((cur) => cur.map((s, j) => (j === i ? value : s)));
@@ -1161,6 +1163,30 @@ function StorefrontCopyModal({
           </span>
         </div>
 
+        <div className="admin-modal__row">
+          <label className="admin-field__label">On each product</label>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
+            <input
+              type="checkbox"
+              checked={showCoaNote}
+              onChange={(e) => setShowCoaNote(e.target.checked)}
+            />
+            Show &quot;COA ✓ · third-party tested&quot;
+          </label>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginTop: 6 }}>
+            <input
+              type="checkbox"
+              checked={showKitProgress}
+              onChange={(e) => setShowKitProgress(e.target.checked)}
+            />
+            Show kit progress (&quot;6 of 10 vials, 4 more to complete the kit&quot;)
+          </label>
+          <span className="admin-field__hint">
+            Turn the COA line off if not every product has a lab report. Hiding kit
+            progress only affects shoppers; supplier reports still count kits.
+          </span>
+        </div>
+
         {error && (
           <div className="admin-modal__row" role="alert" style={{ color: "#d33", fontSize: 13 }}>
             {error}
@@ -1174,7 +1200,16 @@ function StorefrontCopyModal({
           <button
             className="admin-btn"
             disabled={busy}
-            onClick={() => onSave(normalizeGroupBuyContent({ howTitle, steps, terms, joinLabel }))}
+            onClick={() => onSave(
+                normalizeGroupBuyContent({
+                  howTitle,
+                  steps,
+                  terms,
+                  joinLabel,
+                  showCoaNote,
+                  showKitProgress,
+                }),
+              )}
           >
             {busy ? "Saving…" : "Save copy"}
           </button>

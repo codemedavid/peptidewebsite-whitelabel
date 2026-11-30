@@ -80,6 +80,17 @@ export function roundKitProgress(
   return kitProgress(banner.kitVials?.[product.id] ?? 0, product.vialsPerKit);
 }
 
+/** roundKitProgress, unless the owner hid the kit bar (Group Buys → Storefront
+ *  copy → "Show kit progress"). Every shopper-facing card reads this one. */
+export function shopperKitProgress(
+  product: PreorderProduct & { vialsPerKit?: number },
+  banner: GroupBuyBanner | null | undefined,
+  content: { showKitProgress?: boolean } | null | undefined,
+): KitProgress | null {
+  if (content?.showKitProgress === false) return null;
+  return roundKitProgress(product, banner);
+}
+
 /** Whole kits to order from the supplier for `vials` of demand, and how many
  *  vials short the last kit is (0 = every kit is full). Null without a kit size. */
 export function kitsToOrder(

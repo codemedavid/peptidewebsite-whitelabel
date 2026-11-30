@@ -29,7 +29,7 @@ import { gbStepsForWays, normalizeGroupBuyContent, renderGbCopy } from "@/lib/st
 import { isOnHandHidden } from "@/lib/storefront/two-ways-mode";
 import { CTA_COPY } from "@/lib/storefront/product-cta";
 import { isStoreClosed } from "@/lib/storefront/store-status";
-import { roundKitProgress, type KitProgress } from "@/lib/storefront/gb-moq-kits";
+import { shopperKitProgress, type KitProgress } from "@/lib/storefront/gb-moq-kits";
 import { KitProgressBar } from "../components/KitProgress";
 import { ShareProductButton } from "../components/ShareProductButton";
 import { imageUrl, imageSrcSet, CARD_SIZES, CARD_WIDTHS } from "@/lib/media/image-url";
@@ -226,7 +226,8 @@ export function GroupBuyPage({
               viewOnly={view.viewOnly}
               storeName={brand.name}
               joinLabel={content.joinLabel}
-              kit={roundKitProgress(line.product, brand.groupBuyBanner)}
+              kit={shopperKitProgress(line.product, brand.groupBuyBanner, brand.groupBuyContent)}
+              showCoaNote={content.showCoaNote}
               isFocused={line.product.id === focusId}
             />
           ))}
@@ -311,6 +312,7 @@ function GbProductCard({
   storeName,
   joinLabel,
   kit,
+  showCoaNote,
   isFocused = false,
   textOnly = false,
 }: {
@@ -319,8 +321,10 @@ function GbProductCard({
   textOnly?: boolean;
   /** The product a shared link pointed at — ringed so it's easy to spot. */
   isFocused?: boolean;
-  /** Live kit progress for this product (roundKitProgress); null = no bar. */
+  /** Live kit progress for this product (shopperKitProgress); null = no bar. */
   kit: KitProgress | null;
+  /** The owner's "COA ✓ · third-party tested" switch (groupBuyContent.showCoaNote). */
+  showCoaNote: boolean;
   image: string | null;
   cart: Product[];
   addToCart: (product: Product, qty?: number, variation?: { name: string; price: number }) => void;
@@ -402,7 +406,7 @@ function GbProductCard({
                 absolutely-positioned corner icon and its fallback panel. */}
             <ShareProductButton product={p} storeName={storeName} variant="row" />
           </div>
-          <div className="gbpage__card-note">COA ✓ · third-party tested</div>
+          {showCoaNote && <div className="gbpage__card-note">COA ✓ · third-party tested</div>}
           {kit && <KitProgressBar kit={kit} />}
         </div>
         {showOptions && (

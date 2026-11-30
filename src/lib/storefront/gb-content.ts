@@ -26,7 +26,17 @@ export type GroupBuyContent = {
   /** The group-buy card's buy button ("Join GB"). mnm sells its rounds as a
    *  plain cart, so its owner wanted "Add to cart" here instead. */
   joinLabel: string;
+  /** The "COA ✓ · third-party tested" line under each group-buy product name.
+   *  Off for a store whose products don't all carry a COA (mnm). */
+  showCoaNote: boolean;
+  /** The "7 of 10 vials, 3 more to complete the kit" bar on product cards.
+   *  Off hides it for shoppers only — vials per kit still drives the
+   *  supplier report's kits-to-order column. */
+  showKitProgress: boolean;
 };
+
+/** The on/off fields. A save that omits one keeps the stored value. */
+const GB_CONTENT_TOGGLES = ["showCoaNote", "showKitProgress"] as const;
 
 /** Input caps — generous for copy, tight enough to keep the config JSON sane. */
 export const GB_CONTENT_LIMITS = {
@@ -51,6 +61,8 @@ export const GB_CONTENT_DEFAULTS: Readonly<GroupBuyContent> = Object.freeze({
   ]) as unknown as string[],
   terms: "Pay now to lock your slot. Ships {eta}. COA posted before shipping.",
   joinLabel: "Join GB",
+  showCoaNote: true,
+  showKitProgress: true,
 });
 
 /** The first default step, for a store that sells group buy only (on-hand
@@ -107,6 +119,9 @@ export function normalizeGroupBuyContent(input: unknown): GroupBuyContent {
     steps: steps.length > 0 ? steps : [...GB_CONTENT_DEFAULTS.steps],
     terms: terms || GB_CONTENT_DEFAULTS.terms,
     joinLabel: joinLabel || GB_CONTENT_DEFAULTS.joinLabel,
+    // Only an explicit `false` hides: missing / malformed = the default (shown).
+    showCoaNote: raw.showCoaNote !== false,
+    showKitProgress: raw.showKitProgress !== false,
   };
 }
 
@@ -120,12 +135,19 @@ export function renderGbCopy(text: string, deliveryEta: string): string {
  * `joinLabel` key keeps the stored one — the Pepweb app's editor only knows
  * title/steps/terms, and without this an app save quietly reset mnm's
  * "Add to cart" back to "Join GB". An explicit blank still resets to default.
+ * The show/hide toggles work the same way: an editor that doesn't know them
+ * (the app) must not switch mnm's hidden COA line and kit bar back on.
  */
 export function mergeGroupBuyContentSave(stored: unknown, input: unknown): GroupBuyContent {
   const raw =
     input && typeof input === "object" && !Array.isArray(input)
       ? (input as Record<string, unknown>)
       : {};
-  if ("joinLabel" in raw) return normalizeGroupBuyContent(raw);
-  return normalizeGroupBuyContent({ ...raw, joinLabel: normalizeGroupBuyContent(stored).joinLabel });
+  const kept = normalizeGroupBuyContent(stored);
+  const carried: Record<string, unknown> = {};
+  if (!("joinLabel" in raw)) carried.joinLabel = kept.joinLabel;
+  for (const key of GB_CONTENT_TOGGLES) {
+    if (typeof raw[key] !== "boolean") carried[key] = kept[key];
+  }
+  return normalizeGroupBuyContent({ ...raw, ...carried });
 }

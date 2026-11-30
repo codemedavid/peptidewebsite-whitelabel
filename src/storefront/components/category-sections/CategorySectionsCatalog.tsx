@@ -12,7 +12,7 @@ import {
 } from "@/lib/storefront/category-sections";
 import { isOnHandBlocked } from "@/lib/storefront/group-buy";
 import { isStoreClosed } from "@/lib/storefront/store-status";
-import { roundKitProgress } from "@/lib/storefront/gb-moq-kits";
+import { shopperKitProgress } from "@/lib/storefront/gb-moq-kits";
 import "./category-sections.css";
 
 interface CategorySectionsCatalogProps {
@@ -116,7 +116,7 @@ export function CategorySectionsCatalog({
                     storeClosed={storeClosed}
                     storeName={brand.name}
                     preselectOption={brand.variationPreselect}
-                    kit={roundKitProgress(p, brand.groupBuyBanner)}
+                    kit={shopperKitProgress(p, brand.groupBuyBanner, brand.groupBuyContent)}
                     onAdd={(qty, variation) => onAddToCart(p, qty, variation)}
                     onOpenDetail={() => openDetail(p)}
                   />

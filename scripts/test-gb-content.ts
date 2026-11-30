@@ -182,6 +182,26 @@ console.log("mergeGroupBuyContentSave");
   eq("stored content is never mutated", JSON.stringify(stored), snapshot);
 }
 
+// ── Show/hide toggles (COA line + kit progress) ─────────────────────────────
+console.log("toggles");
+
+eq("toggles default ON", [GB_CONTENT_DEFAULTS.showCoaNote, GB_CONTENT_DEFAULTS.showKitProgress], [true, true]);
+eq("explicit false hides", (() => {
+  const c = normalizeGroupBuyContent({ showCoaNote: false, showKitProgress: false });
+  return [c.showCoaNote, c.showKitProgress];
+})(), [false, false]);
+eq("garbage toggle → shown", normalizeGroupBuyContent({ showCoaNote: "no" }).showCoaNote, true);
+{
+  const stored = { joinLabel: "Add to cart", showCoaNote: false, showKitProgress: false };
+  // The Pepweb app's editor sends title/steps/terms/joinLabel but no toggles.
+  const appSave = mergeGroupBuyContentSave(stored, { howTitle: "X", steps: ["a"], terms: "t", joinLabel: "Add to cart" });
+  eq("app save keeps hidden toggles", [appSave.showCoaNote, appSave.showKitProgress], [false, false]);
+  const webSave = mergeGroupBuyContentSave(stored, { howTitle: "X", showCoaNote: true, showKitProgress: false });
+  eq("web save can turn one back on", [webSave.showCoaNote, webSave.showKitProgress], [true, false]);
+  eq("web save without joinLabel still keeps it", webSave.joinLabel, "Add to cart");
+}
+
+
 // ── Result ──────────────────────────────────────────────────────────────────
 console.log(`\n${checks - failures}/${checks} checks passed`);
 if (failures > 0) {
