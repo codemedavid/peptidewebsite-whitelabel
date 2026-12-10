@@ -45,9 +45,11 @@ async function mergeTirzepatide(tenantId: string): Promise<void> {
     return;
   }
 
+  const firstImage = (images: unknown): string | undefined =>
+    Array.isArray(images) && typeof images[0] === "string" ? images[0] : undefined;
   const variations = [
-    { name: "15mg", price: tr15.priceCents / 100, stock: tr15.stock, image: tr15.images[0] },
-    { name: "30mg", price: tr30.priceCents / 100, stock: tr30.stock, image: tr30.images[0] },
+    { name: "15mg", price: tr15.priceCents / 100, stock: tr15.stock, image: firstImage(tr15.images) },
+    { name: "30mg", price: tr30.priceCents / 100, stock: tr30.stock, image: firstImage(tr30.images) },
   ];
   const totalStock = tr15.stock + tr30.stock;
   console.log(`  "${tr15.name}" → "${MERGED_NAME}"`);
