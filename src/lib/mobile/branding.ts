@@ -16,6 +16,7 @@ import { buildMobileTheme } from "./theme";
 import { normalizeBrandSplash } from "@/lib/storefront/brand-splash";
 import { trackerAccess } from "./tracker-access";
 import { PROMO_STAFF_MODULE, promoPushEnabled } from "./promo-push";
+import { normalizeReferralProgram, referralProgramLive } from "@/lib/storefront/referrals";
 import { readPromoOptIn } from "./promo-push.server";
 import { APP_PROMO_STAFF_MODULE, normalizeAppPromo } from "@/lib/storefront/app-promo";
 
@@ -187,6 +188,12 @@ export async function buildMe(principal: Principal): Promise<MeResponse> {
           canEdit: isModuleAllowed(admin.actor, APP_PROMO_STAFF_MODULE),
         }
       : undefined,
+    referrals: {
+      enabled:
+        principal.kind === "customer" &&
+        ctx.tenant.has(FEATURES.STORE_REFERRALS) &&
+        referralProgramLive(normalizeReferralProgram((config as { referralProgram?: unknown }).referralProgram)),
+    },
     promoPush: {
       enabled: promoOn,
       canSend: promoOn && admin !== null && isModuleAllowed(admin.actor, PROMO_STAFF_MODULE),

@@ -1,3 +1,4 @@
+import type { MyReferralResponse } from "@contract";
 import type { DropsResponse, EndDropResponse, JoinMode, ProtocolsResponse,
   GroupBuyBroadcastRequest,
   GroupBuyBroadcastResponse,
@@ -379,8 +380,14 @@ export const promoApi = {
  * so one store's cached data can never be served to another — and signing out
  * clears the whole cache anyway.
  */
+/** Customer referrals: the signed-in customer's code, share text and rewards. */
+export const referralsApi = {
+  mine: () => api<MyReferralResponse>("/referrals"),
+};
+
 export const qk = {
   scope: (scope: string) => [scope] as const,
+  referrals: (scope: string) => [scope, "referrals"] as const,
   me: (scope: string) => [scope, "me"] as const,
   dashboard: (scope: string) => [scope, "dashboard"] as const,
   /** Under `dashboard`, so anything that refreshes Home refreshes the card too. */

@@ -6,6 +6,7 @@ import type { Brand } from "../types";
 import { buildStorefrontNav } from "@/lib/storefront/nav";
 import { logoCurveCss } from "@/lib/storefront/logo-curve";
 import type { CategoryTile } from "@/lib/storefront/boutique-home";
+import { HeaderReferralNote } from "./HeaderReferralNote";
 
 /** Category-first discovery in the header — search plus a panel of the tenant's
  *  own categories with live counts (the boutique layout supplies it; every other
@@ -105,12 +106,18 @@ export function Header({
         {/* Right cluster */}
         <div className="site-header__actions">
           {brand.customerAccountsEnabled && (
-            <a href="#account" className="site-header__cart site-header__account" aria-label="My account">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={22} height={22} aria-hidden>
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21a8 8 0 0 1 16 0" />
-              </svg>
-            </a>
+            <span className="site-header__account-wrap">
+              <a href="#account" className="site-header__cart site-header__account" aria-label="My account">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" width={22} height={22} aria-hidden>
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 21a8 8 0 0 1 16 0" />
+                </svg>
+              </a>
+              {/* Live referral program: a small "earn ₱100" note under the icon. */}
+              {brand.referralsLive && brand.referralProgram && (
+                <HeaderReferralNote program={brand.referralProgram} currency={brand.currency || ""} />
+              )}
+            </span>
           )}
           {brand.headerShowCart !== false && (
             <button className="site-header__cart" aria-label="Cart" onClick={onCartClick}>

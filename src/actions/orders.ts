@@ -171,6 +171,8 @@ import { notifyNewOrder } from "@/lib/mobile/push";
 import { computeOrderTotals, itemCount } from "@/storefront/admin/order-detail";
 import { toTrackedOrder, type TrackedOrder } from "@/lib/orders/tracked-order";
 import { getSignedInCustomer } from "@/lib/auth/customer-session";
+import { claimRewardInTx, resolveRewardCode, type RewardHold } from "@/lib/storefront/referrals.server";
+import { settleReferrals } from "@/lib/storefront/referrals-ledger.server";
 import { paidRoundCheckoutGate } from "@/lib/storefront/gb-access.server";
 import { currentAppShopperScope } from "@/lib/auth/app-shopper-scope";
 import { stockMoveDb, applyOrderStockMove } from "@/lib/orders/stock-move-tx";
@@ -748,6 +750,39 @@ function stampDiscount(
 }
 
 /**
+ * Resolve an applied code that is NOT one of the store's promo codes as a
+ * customer reward (referral code, reward voucher, STORE-CREDIT). `hold: null`
+ * means "not a reward code", and the ordinary promo stamp then decides.
+ */
+async function stampRewardCode(
+  tenantId: string,
+  config: Record<string, unknown>,
+  p: Order,
+  market: Market | null,
+): Promise<{ hold: RewardHold | null } | { error: string }> {
+  const code = p.discount?.code;
+  if (!code || findPromoCode(normalizePromoCodes(config.promoCodes), code)) return { hold: null };
+  const account = await getSignedInCustomer(tenantId).catch(() => null);
+  const reward = await resolveRewardCode(tenantId, {
+    code,
+    subtotal: itemsSubtotal(p.items),
+    international: market === "international",
+    mode: "place",
+    buyer: {
+      accountId: account?.id ?? null,
+      email: p.customer?.email ?? "",
+      phone: p.customer?.phone ?? "",
+      name: p.customer?.name ?? "",
+      address: [p.shipping?.address, p.shipping?.barangay, p.shipping?.city].filter(Boolean).join(" "),
+    },
+  });
+  if (!reward) return { hold: null };
+  if (!reward.ok) return { error: reward.error };
+  p.discount = reward.discount;
+  return { hold: reward.hold };
+}
+
+/**
  * Best-effort: bump a promo code's `used` counter by one after an order that
  * applied it is genuinely stored (so usage limits actually tighten). Locked
  * read-modify-write on branding.config.promoCodes. NEVER
@@ -932,6 +967,8 @@ type LiveOrderCheck =
       invoice: GroupBuyInvoiceStamp | null;
       /** The attributed round's scope — the Bunuan cap re-checks it inside the insert. */
       gbScope: BunuanScope;
+      /** A referral / voucher / store-credit code to claim inside the insert. */
+      rewardHold: RewardHold | null;
     }
   | { error: string };
 
@@ -1099,8 +1136,17 @@ async function validateLiveOrder(
   // never trusted from the client. Rejected (not silently dropped) when the
   // code is no longer valid, so the customer never pays a higher total than
   // the one they saw.
-  const discountError = stampDiscount(config, p, promo.campaignWindow);
-  if (discountError) return { error: discountError };
+  // A code that is not one of the store's promo codes may be a customer
+  // referral code, a reward voucher or STORE-CREDIT (lib/storefront/referrals).
+  // Resolved here with the same rules the checkout's Apply button used, and
+  // claimed inside the order insert so it can't be spent twice.
+  const rewardStamp = await stampRewardCode(tenantId, config, p, market);
+  if ("error" in rewardStamp) return rewardStamp;
+  const rewardHold = rewardStamp.hold;
+  if (!rewardHold) {
+    const discountError = stampDiscount(config, p, promo.campaignWindow);
+    if (discountError) return { error: discountError };
+  }
   // QR PH processing fee — re-derived from the tenant's tagged payment method,
   // after the fees/discount above because it is charged on their sum. Same
   // entitlement gate the storefront used to decide whether to SHOW the line,
@@ -1165,7 +1211,7 @@ async function validateLiveOrder(
   const bunuanError = await bunuanPrecheck(tenantId, p, gbScope);
   if (bunuanError) return { error: bunuanError };
 
-  return { ok: true, config, slug, invoice, gbScope };
+  return { ok: true, config, slug, invoice, gbScope, rewardHold };
 }
 
 export async function placeStorefrontOrderAction(input: unknown): Promise<PlaceOrderResult> {
@@ -1353,6 +1399,16 @@ export async function placeStorefrontOrderAction(input: unknown): Promise<PlaceO
   }
 
   try {
+    // A retry of a draft that already placed an order returns it BEFORE
+    // validation: a referral code, voucher or store credit it used is spent
+    // by that very order, so re-checking the code would wrongly refuse it.
+    if (p.id && p.discount?.code) {
+      const existing = await withTenant(tenantId, (db) =>
+        // trash-exempt: same rule as createStorefrontOrder's fast path.
+        db.storefrontOrder.findFirst({ where: { clientId: p.id } }),
+      );
+      if (existing) return { ok: true, order: dbOrderToStorefront(existing as DbOrderRow) };
+    }
     const checked = await validateLiveOrder(tenantId, p, clientFee, clientPaymentFee);
     if ("error" in checked) return checked;
     const { config, slug } = checked;
@@ -1367,7 +1423,13 @@ export async function placeStorefrontOrderAction(input: unknown): Promise<PlaceO
       (await hasFeature(tenantId, FEATURES.STORE_CUSTOMER_ACCOUNTS))
         ? await getSignedInCustomer(tenantId)
         : null;
-    const { row, created } = await createStorefrontOrder(tenantId, p, account?.id ?? null, checked.gbScope);
+    const { row, created } = await createStorefrontOrder(
+      tenantId,
+      p,
+      account?.id ?? null,
+      checked.gbScope,
+      checked.rewardHold,
+    );
     const placed = dbOrderToStorefront(row as DbOrderRow);
     // Only count the code on a genuinely-new row — an idempotent retry that
     // returned the already-stored order must not double-count.
@@ -1500,6 +1562,7 @@ async function createStorefrontOrder(
   p: Order,
   customerAccountId: string | null,
   gbScope: BunuanScope = null,
+  rewardHold: RewardHold | null = null,
   attempts = 8,
 ) {
   const clientId = p.id || undefined;
@@ -1530,6 +1593,9 @@ async function createStorefrontOrder(
         const created = await db.storefrontOrder.create({
           data: { ...orderToDbCreate(tenantId, p), orderNumber, clientId, customerAccountId },
         });
+        // Referral / voucher / store credit: claimed in the same transaction,
+        // so a reward used up meanwhile rolls this order back (RewardClaimError).
+        if (rewardHold) await claimRewardInTx(db, tenantId, rewardHold, created.id);
         // …and the order that fills the last kit closes the round.
         return { row: created, roundClosed: hold ? await finishBunuanOrder(db, tenantId, hold, created) : false };
       });
@@ -1990,6 +2056,8 @@ export async function purgeStorefrontOrdersAction(ids: unknown): Promise<DeleteO
       db.storefrontOrder.deleteMany({ where: { ...TRASHED_ORDERS_WHERE, id: { in: list } } }),
     );
     revalidateOrders(tenantId);
+    // Gone for good: a referral it carried is void and what it spent returns.
+    after(() => settleReferrals(tenantId));
     return { ok: true };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Couldn't delete the orders." };
@@ -2094,11 +2162,21 @@ export async function bulkUpdateStorefrontOrderStatusAction(
 
   try {
     // Read the whole selection once, outside the write transactions.
-    const rows = await withTenant(tenantId, (db) =>
+    const selected = await withTenant(tenantId, (db) =>
       db.storefrontOrder.findMany({
         where: { ...ACTIVE_ORDERS_WHERE, id: { in: list } },
       }),
     );
+    // A cancelled order that used a discount code may have given back a
+    // referral reward; re-opening it has to re-claim that reward one order at
+    // a time (applyOrderStatusChange), so the bulk move leaves it alone.
+    const rewardReopen =
+      status !== "cancelled" && (await hasFeature(tenantId, FEATURES.STORE_REFERRALS))
+        ? (r: (typeof selected)[number]) =>
+            r.status === "cancelled" && !!(r.discount as { code?: unknown } | null)?.code
+        : () => false;
+    const rows = selected.filter((r) => !rewardReopen(r));
+    const skippedReopen = selected.length - rows.length;
     const byId = new Map(rows.map((r) => [r.id, r]));
 
     const applied: BulkStatusChanged[] = [];
@@ -2193,9 +2271,17 @@ export async function bulkUpdateStorefrontOrderStatusAction(
     // commit has already moved, so a stale catalog would oversell it.
     if (moved) revalidateTenant(tenantId, slug);
     if (applied.length > 0) revalidateOrders(tenantId);
+    // Referral rewards follow the new statuses (issue on confirm, void on cancel).
+    if (applied.length > 0) after(() => settleReferrals(tenantId));
     // Only now, with the committed work fully accounted for, surface the failure
     // — including how much of the selection actually changed.
     if (failure) return { error: bulkStatusFailureMessage(applied.length, failure) };
+    if (skippedReopen > 0) {
+      const n = skippedReopen === 1 ? "1 cancelled order" : `${skippedReopen} cancelled orders`;
+      return {
+        error: `Updated ${applied.length}. ${n} with a discount code ${skippedReopen === 1 ? "was" : "were"} left as is: re-open ${skippedReopen === 1 ? "it" : "each one"} from the order itself so its referral reward is checked.`,
+      };
+    }
     return { ok: true, changed: applied.length };
   } catch (e) {
     return { error: orderActionError(e, "Couldn't update the orders.") };

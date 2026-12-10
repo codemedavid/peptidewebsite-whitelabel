@@ -112,6 +112,8 @@ model Tenant {
   staff                    StorefrontStaff[]
   // Shoppers who signed up on this tenant's storefront (customer accounts).
   customers                StorefrontCustomer[]
+  storefrontReferrals      StorefrontReferral[]
+  customerRewards          CustomerReward[]
   // Pepweb Admin mobile app (docs/mobile-admin/ARCHITECTURE.md)
   mobileSessions           MobileSession[]
   mobilePushDevices        MobilePushDevice[]
@@ -667,10 +669,76 @@ model StorefrontCustomer {
   paidAccessMemberships   PaidAccessMembership[]
   // Peptide Tracker records (Cascade — deleting the account deletes its tracker).
   trackerRecords          TrackerRecord[]
+  // Customer referrals (lib/storefront/referrals.ts). The personal code is
+  // minted on first view of My Account, so NULL = never opened it. Unique per
+  // store; NULLs are distinct in Postgres, so any number of rows can lack one.
+  referralCode            String?
+  referralsMade           StorefrontReferral[]
+  rewards                 CustomerReward[]
 
   @@unique([tenantId, email])
+  @@unique([tenantId, referralCode])
   @@index([tenantId, createdAt])
   @@map("storefront_customers")
+}
+
+// One order placed with a customer's referral code (lib/storefront/referrals).
+// Written in the SAME transaction as the order, so an order that used a code
+// always has its row. The reward the referrer will earn is snapshotted here at
+// placement, so later changes to the program never rewrite a promise already
+// made. pending → rewarded once the order reaches the owner's trigger status,
+// or → void if the order is cancelled or trashed first.
+model StorefrontReferral {
+  id             String             @id @default(cuid())
+  tenantId       String
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  referrerId     String
+  referrer       StorefrontCustomer @relation(fields: [referrerId], references: [id], onDelete: Cascade)
+  orderId        String
+  code           String
+  // The friend as they typed it at checkout (display only, never a login).
+  friendName     String             @default("")
+  discountAmount Int                @default(0)
+  status         String             @default("pending") // pending | rewarded | void
+  rewardKind     String // voucher | credit
+  rewardAmount   Int
+  rewardId       String?
+  createdAt      DateTime           @default(now())
+  settledAt      DateTime?
+
+  @@unique([tenantId, orderId])
+  @@index([tenantId, status])
+  @@index([tenantId, referrerId])
+  @@map("storefront_referrals")
+}
+
+// A customer's reward: a single-use VOUCHER (code, face value) or a STORE
+// CREDIT ledger line (signed amount: + earned, − spent at checkout). Whole
+// units of the store's own currency, like promo-code discounts. Balance = sum
+// of credit lines that aren't voided. Spends are written in the order's own
+// transaction (lib/storefront/referrals.server.ts claimRewardInTx).
+model CustomerReward {
+  id          String             @id @default(cuid())
+  tenantId    String
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    StorefrontCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  kind        String // voucher | credit
+  amount      Int
+  code        String? // vouchers only
+  source      String             @default("referral") // referral | checkout | owner
+  referralId  String?
+  // Voucher: the order that redeemed it. Credit spend: the order it paid for.
+  usedOrderId String?
+  usedAt      DateTime?
+  note        String             @default("")
+  voidedAt    DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@unique([tenantId, code])
+  @@index([tenantId, customerId])
+  @@index([tenantId, usedOrderId])
+  @@map("customer_rewards")
 }
 
 // A buying window the store owner opens for customers to order together —

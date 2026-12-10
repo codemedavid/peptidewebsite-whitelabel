@@ -1,0 +1,91 @@
+/* Header referral note (HeaderReferralNote.tsx): a small speech bubble hanging
+   under the account icon. Positioned against .site-header__account-wrap so it
+   never pushes the header row; anchored to the right so it stays on screen
+   down to 320px. A light bubble with the store's button color as text, so
+   it stands out over a colored sale banner instead of blending into it.
+   The width leaves room for the cart + menu icons to its right (about
+   120px), wrapping to two lines on the smallest phones. */
+
+.sf-root .site-header__account-wrap { position: relative; display: inline-flex; }
+
+.sf-root .hdr-ref-note {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -6px;
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: min(250px, calc(100vw - 132px));
+  padding: 3px 3px 3px 11px;
+  border-radius: 16px;
+  background: var(--brand-surface, #fff);
+  color: var(--brand-button);
+  border: 1px solid color-mix(in srgb, var(--brand-button) 30%, transparent);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.28);
+  animation: hdr-ref-note-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The bubble's tail, pointing up at the account icon. */
+.sf-root .hdr-ref-note::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 22px;
+  width: 10px;
+  height: 10px;
+  background: var(--brand-surface, #fff);
+  border-top: 1px solid color-mix(in srgb, var(--brand-button) 30%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--brand-button) 30%, transparent);
+  transform: rotate(45deg);
+  border-radius: 2px 0 0 0;
+}
+
+.sf-root .hdr-ref-note__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 28px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.sf-root .hdr-ref-note__link svg { flex: none; }
+.sf-root .hdr-ref-note__link span { padding: 4px 0; }
+.sf-root .hdr-ref-note__link:hover span { text-decoration: underline; text-underline-offset: 2px; }
+
+.sf-root .hdr-ref-note__close {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+  opacity: 0.75;
+  transition: opacity 0.15s, background 0.15s;
+}
+.sf-root .hdr-ref-note__close:hover { opacity: 1; background: color-mix(in srgb, var(--brand-button) 12%, transparent); }
+
+.sf-root .hdr-ref-note__link:focus-visible,
+.sf-root .hdr-ref-note__close:focus-visible {
+  outline: 2px solid var(--brand-button);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+@keyframes hdr-ref-note-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-root .hdr-ref-note { animation: none; }
+}

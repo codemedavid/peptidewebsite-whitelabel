@@ -308,7 +308,8 @@
     "test:paid-access-methods": "node --import ./scripts/mobile-test/loader.mjs --import tsx scripts/test-paid-access-methods.ts",
     "test:brand-style-ssr": "tsx scripts/test-brand-style-ssr.ts",
     "test:mobile-variation-includes": "tsx scripts/test-mobile-variation-includes.ts",
-    "test:feature-unlocks": "tsx scripts/test-feature-unlocks.ts"
+    "test:feature-unlocks": "tsx scripts/test-feature-unlocks.ts",
+    "test:referrals": "tsx scripts/test-referrals.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -59,6 +59,7 @@ import { SubscriptionBanner } from "./SubscriptionBanner";
 import { TrialPlansScreen } from "./TrialPlansScreen";
 import { AdminStaffList } from "./AdminStaffList";
 import { AdminCustomers } from "./AdminCustomers";
+import { AdminReferrals } from "./AdminReferrals";
 import { AdminCustomerProfile } from "./AdminCustomerProfile";
 import type { CustomerLookup } from "@/lib/storefront/customer-profile";
 import { AdminStaffForm } from "./AdminStaffForm";
@@ -116,6 +117,7 @@ const VIEWS = [
   "billing",
   "upgrade",
   "unlock",
+  "referrals",
 ] as const;
 
 type View = (typeof VIEWS)[number];
@@ -399,6 +401,7 @@ export function AdminPage({
   if (activeView === "inv") return <AdminInventory brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "lab") return <AdminLabResults brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "promo") return <AdminPromoCodes brand={brand} onBack={() => setView("dashboard")} />;
+  if (activeView === "referrals") return <AdminReferrals brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "pay") return <AdminPaymentMethods brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "notify") return <AdminOrderNotifications brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "unlock") {

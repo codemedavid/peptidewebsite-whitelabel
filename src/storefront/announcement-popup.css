@@ -65,17 +65,24 @@
 /* ── media ─────────────────────────────────────────────────────────────── */
 .sf-root .sf-popup__media {
   position: relative;
+  /* An explicit width stops aspect-ratio from turning max-height into a
+     narrower box: a tall image used to shrink to ~60% width, flush left. */
+  width: 100%;
   aspect-ratio: var(--sf-popup-aspect, 1);
   max-height: 46dvh;
   overflow: hidden;
   background: var(--brand-surface-2, #f4f1f7);
 }
+/* contain, not cover: when max-height caps a tall image (a story or flyer) the
+   whole picture still shows — text at its top and bottom is never cut. The
+   surface-2 backdrop fills the side gutters. Poster stays full-bleed below. */
 .sf-root .sf-popup__media img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
+.sf-root .sf-popup--poster .sf-popup__media img { object-fit: cover; }
 .sf-root .sf-popup--split .sf-popup__media {
   aspect-ratio: auto;
   max-height: none;

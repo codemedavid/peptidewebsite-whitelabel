@@ -30,6 +30,7 @@ import { BrandLoader } from "@/ui/BrandLoader";
 import { AppFrame } from "@/ui/AppFrame";
 import { ShopProvider } from "@/features/shop/ShopProvider";
 import { StoreLinkProvider, useStoreLink } from "@/store-link/StoreLinkProvider";
+import { useUpdatePrompt } from "@/features/app-update/useUpdatePrompt";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -137,6 +138,8 @@ function Navigator() {
   // Local reads only (linked store, bundled type): the native splash covers these.
   const localReady = storeLink.ready && (fontsLoaded || !!fontError);
   const ready = state.status !== "loading" && localReady;
+  // "PepWorld has a new update": once the app is on screen (not over the splash).
+  useUpdatePrompt(ready);
 
   // The native splash is the same for every store (it's baked into the binary),
   // so it goes as soon as we know WHICH store to show; from then on the store's

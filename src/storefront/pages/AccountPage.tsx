@@ -26,6 +26,7 @@ import {
 } from "@/actions/customer-accounts";
 import { CUSTOMER_PASSWORD_MIN } from "@/lib/storefront/customer-account";
 import { notifyCustomerAccountChanged } from "../customer-account-client";
+import { ReferralCard, ReferralPitch } from "../components/ReferralCard";
 
 type Mode = "signin" | "signup";
 
@@ -72,7 +73,12 @@ export function AccountPage({ brand, onBack }: { brand: Brand; onBack: () => voi
         ) : account ? (
           <MyAccount brand={brand} account={account} onAccount={onAccount} />
         ) : (
-          <AuthCard brand={brand} onAccount={onAccount} />
+          <>
+            {brand.referralsLive && brand.referralProgram && (
+              <ReferralPitch program={brand.referralProgram} currency={brand.currency || ""} />
+            )}
+            <AuthCard brand={brand} onAccount={onAccount} />
+          </>
         )}
       </div>
     </section>
@@ -335,6 +341,7 @@ function MyAccount({
         </section>
 
         <aside className="acct-side">
+          {brand.referralsEntitled && <ReferralCard brand={brand} />}
           <ProfileCard account={account} onAccount={onAccount} />
           <PasswordCard />
         </aside>

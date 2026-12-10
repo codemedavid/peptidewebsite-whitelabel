@@ -99,7 +99,7 @@ function Composer({ status }: { status: PromoPushStatus }) {
         </View>
         <Hint>
           {status.audience === 0
-            ? "Nobody has turned it on yet. Customers switch it on in the app under Me → Promos & events. Tell them in a drop or on your website."
+            ? "Nobody has turned it on yet. Members are asked once when they open the app, and can switch it on any time under Me → Promos & events."
             : "Only customers who said yes get promos, as Apple and Google require. They can turn it off any time."}
         </Hint>
       </Section>

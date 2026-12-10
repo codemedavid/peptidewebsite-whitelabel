@@ -46,6 +46,7 @@ export const STAFF_MODULES: readonly StaffModule[] = [
   { key: "couriers", label: "Couriers" },
   { key: "lab", label: "Lab Results" },
   { key: "promo", label: "Promo Codes" },
+  { key: "referrals", label: "Referrals" },
   { key: "pay", label: "Payments" },
   { key: "faq", label: "FAQ" },
   { key: "proto", label: "Protocols" },

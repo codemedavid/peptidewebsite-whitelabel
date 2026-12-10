@@ -24,11 +24,17 @@ import {
   type StoredPopup,
 } from "@/lib/storefront/announcement-popup";
 import { productHash } from "@/lib/storefront/product-link";
-import { imageUrl } from "@/lib/media/image-url";
+import { imageSrcSet, imageUrl } from "@/lib/media/image-url";
 
 const SEEN_KEY = "sf_popup_seen_v1";
 const VISIT_KEY = "sf_popup_visit_v1";
-const CARD_IMAGE_WIDTH = 720;
+// Pop-up art is often a flyer or screenshot with small text, so it gets a
+// screen-sized ladder (a 3x phone paints the 440px card from ~1300px) and a
+// higher quality than product cards. `sizes` mirrors announcement-popup.css.
+const CARD_IMAGE_WIDTH = 880;
+const CARD_IMAGE_WIDTHS = [480, 720, 960, 1320];
+const CARD_IMAGE_QUALITY = 88;
+const CARD_IMAGE_SIZES = "(max-width: 640px) calc(100vw - 32px), 440px";
 const COPIED_RESET_MS = 1800;
 
 function readSeen(): string[] {
@@ -121,7 +127,13 @@ export function AnnouncementPopupCard({ popup, fallbackImage, onPrimary, onClose
       {src && (
         <div className="sf-popup__media">
           {/* eslint-disable-next-line @next/next/no-img-element -- ImageKit sizing via imageUrl() */}
-          <img src={imageUrl(src, { width: CARD_IMAGE_WIDTH })} alt="" decoding="async" />
+          <img
+            src={imageUrl(src, { width: CARD_IMAGE_WIDTH, quality: CARD_IMAGE_QUALITY })}
+            srcSet={imageSrcSet(src, CARD_IMAGE_WIDTHS, { quality: CARD_IMAGE_QUALITY }) || undefined}
+            sizes={CARD_IMAGE_SIZES}
+            alt=""
+            decoding="async"
+          />
         </div>
       )}
 
@@ -193,7 +205,9 @@ export function AnnouncementPopup({ brand, products, blocked, onRoute }: PopupPr
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    primaryRef.current?.focus();
+    // preventScroll: on a phone the card is taller than the screen, and a plain
+    // focus() scrolls it down to the button, hiding the top of the image.
+    primaryRef.current?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;

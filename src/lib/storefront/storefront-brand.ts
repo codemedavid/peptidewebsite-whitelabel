@@ -1,5 +1,6 @@
 import "server-only";
 
+import { normalizeReferralProgram, referralProgramLive } from "@/lib/storefront/referrals";
 import { getUnlockSettings } from "@/lib/features/unlock-offers-server";
 import { unlocksOpenFor } from "@/lib/features/unlock-pricing";
 import { unstable_cache } from "next/cache";
@@ -400,6 +401,15 @@ export async function loadStorefrontBrand(
   // Buyer contact & updates on the admin order screen. setOrderBuyerChannelAction
   // re-checks the same entitlement, so this only decides whether the card renders.
   brand.buyerContactEnabled = has(FEATURES.STORE_BUYER_CONTACT);
+
+  // Customer referrals: the admin view needs the grant; the shopper's share
+  // card and the checkout also need the owner's switch on. Every referral
+  // action re-checks the grant server-side, so this is presentation only.
+  const referralProgram = normalizeReferralProgram(config.referralProgram);
+  brand.referralsEntitled = !isDemoMode() && has(FEATURES.STORE_REFERRALS);
+  brand.referralsLive = brand.referralsEntitled && referralProgramLive(referralProgram);
+  if (brand.referralsLive) brand.referralProgram = referralProgram;
+  else delete (brand as Record<string, unknown>).referralProgram;
 
   // Order-alert email (Automated package): gates the owner-only "Order
   // Notifications" store-admin view. When off the view/tile hide and no alert

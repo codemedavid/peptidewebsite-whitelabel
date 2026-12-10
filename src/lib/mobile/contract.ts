@@ -241,6 +241,38 @@ export type MeResponse = {
   promoPush?: PromoPushMe;
   /** "Get our app" bar on the store's website (lib/storefront/app-promo.ts). Store team only. */
   appPromo?: AppPromoMe;
+  /** Customer referrals (lib/storefront/referrals.ts). Absent on older servers = off. */
+  referrals?: ReferralsMe;
+};
+
+/** Is the store's referral program open to this customer? */
+export type ReferralsMe = { enabled: boolean };
+
+/** GET /referrals: the customer's code, share text and rewards. Copy is
+ *  rendered server-side so the app and website read the same. */
+/** GET /app-version: the newest release per platform (null = no notice). */
+export type AppVersionResponse = {
+  ios: { latest: string | null; url: string };
+  android: { latest: string | null; url: string };
+};
+
+export type MyReferralResponse = {
+  live: boolean;
+  code: string | null;
+  shareUrl: string;
+  shareMessage: string;
+  /** "Give ₱100 off, get ₱100 store credit" */
+  headline: string;
+  /** How it works, one sentence. */
+  explainer: string;
+  currency: string;
+  friendsJoined: number;
+  rewardsEarned: number;
+  pending: number;
+  creditBalance: number;
+  /** The code customers type to spend credit at checkout. */
+  creditCode: string;
+  vouchers: { id: string; code: string; amount: number }[];
 };
 
 /** The website's "Get our app" bar, as the store team sees it. */

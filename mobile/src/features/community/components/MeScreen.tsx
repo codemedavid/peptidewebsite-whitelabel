@@ -106,6 +106,11 @@ function MemberProfile({ variant = "member" }: { variant?: "member" | "moderator
             <ListRow icon="notifications" tint={CHAT.heat} label="Message notifications" detail="DMs and product drops" onPress={() => void turnOnAlerts()} last={moderator || me.promoPush?.enabled !== true} />
             {moderator ? null : <PromoOptInRow last />}
           </Section>
+          {!moderator && me.referrals?.enabled ? (
+            <Section title="Rewards">
+              <ListRow icon="gift" tint={b.brand} label="Refer friends" detail="Share your code, earn rewards" onPress={() => router.push("/referrals")} last />
+            </Section>
+          ) : null}
           {moderator ? (
             <Section title="Run your community">
               <ListRow

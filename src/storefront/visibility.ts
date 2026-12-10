@@ -27,6 +27,7 @@ export const MODULE_FEATURE: Record<string, FeatureKey> = {
   articles: FEATURES.SITE_BLOG,
   assessments: FEATURES.STORE_ASSESSMENT,
   timeline: FEATURES.STORE_TIMELINE,
+  referrals: FEATURES.STORE_REFERRALS,
 };
 
 // Store-admin module ids whose gating feature is currently flagged "New". The
@@ -164,6 +165,9 @@ const ADMIN_VIEW_TOGGLE: Record<string, (b: Brand) => boolean> = {
   "staff-form": (b) => b.showAdminStaff === true,
   // Customers list (customer accounts). Same grant as the storefront #account page.
   customers: (b) => b.customerAccountsEnabled === true,
+  // Referrals manager: the operator grant (FEATURES.STORE_REFERRALS). Stays
+  // visible while the owner has the program off so they can set it up.
+  referrals: (b) => b.referralsEntitled === true,
 
   // Articles manager — the blog ENTITLEMENT alone (not the page flag, which also
   // needs a published post: the owner must be able to write the first one).

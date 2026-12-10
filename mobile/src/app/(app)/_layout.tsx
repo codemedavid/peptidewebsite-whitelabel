@@ -9,6 +9,7 @@ import { useRestoreView } from "@/features/community/useAppView";
 import { usePrefetchAdmin } from "@/features/admin/usePrefetchAdmin";
 import { useShop } from "@/features/shop/ShopProvider";
 import { hasBeenAsked, rebindIfGranted } from "@/notifications/push";
+import { promoInviteAsked, promoInviteEligible } from "@/features/promo/promo-invite";
 import { LiveOrders } from "@/notifications/LiveOrders";
 import { PresenceBeacon } from "@/features/live/PresenceBeacon";
 import { useNotificationRouting } from "@/notifications/useNotificationRouting";
@@ -38,13 +39,20 @@ export default function AppLayout() {
   // After each sign-in: re-bind push on a phone that already allowed it, or
   // offer it once — order handlers get the new-order explainer, customers the
   // welcome screen (which asks in shopper terms).
+  // A customer who already saw the welcome (an earlier session) is invited
+  // once to Promos & events, the yes promo pushes need (App Store 4.5.4).
+  const inviteToPromos = promoInviteEligible(me);
   useEffect(() => {
     if (!wantsPush) return;
     void (async () => {
-      if (await hasBeenAsked()) await rebindIfGranted({ newOrders: me.can.orders });
-      else if (!admin) router.push("/customer-welcome");
+      if (await hasBeenAsked()) {
+        await rebindIfGranted({ newOrders: me.can.orders });
+        if (inviteToPromos && !(await promoInviteAsked(scope))) router.push("/promo-invite");
+      } else if (!admin) router.push("/customer-welcome");
       else if (me.can.orders) router.push("/notifications");
     })();
+    // Once per sign-in: opting in later must not re-run it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, wantsPush, admin, me.can.orders]);
 
   // A guest who tapped Checkout and then signed in continues at their cart.
@@ -160,6 +168,8 @@ export default function AppLayout() {
         <Stack.Screen name="my-order/[number]" options={{ title: "" }} />
         {/* First sign-in on this phone: welcome + notifications, asked once. */}
         <Stack.Screen name="customer-welcome" options={{ presentation: "modal", headerShown: false }} />
+        {/* A later sign-in: the one-time Promos & events invite. */}
+        <Stack.Screen name="promo-invite" options={{ presentation: "modal", headerShown: false }} />
       </Stack.Protected>
 
       {/* Peptide Tracker. Log, check-in and vial edit are sheets; setup and onboarding are full-screen. */}

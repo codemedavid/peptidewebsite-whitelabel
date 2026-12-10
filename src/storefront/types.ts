@@ -907,6 +907,12 @@ export type Brand = {
   // default OFF). Server-projected: shows the order screen's "Buyer contact &
   // update" card. The save action re-checks the entitlement.
   buyerContactEnabled?: boolean;
+  /** Customer referrals granted (FEATURES.STORE_REFERRALS): shows the admin view. */
+  referralsEntitled?: boolean;
+  /** Granted AND the owner switched the program on: shows the My Account share card. */
+  referralsLive?: boolean;
+  /** The program terms for the share card (lib/storefront/referrals). */
+  referralProgram?: import("@/lib/storefront/referrals").ReferralProgram;
   // Server-projected from FEATURES.NOTIFY_ADMIN_ORDER: shows the store-admin
   // "Order Notifications" view (owner-only). Off → the view and its dashboard
   // tile are hidden and the order-alert email is never sent (admin-notify.ts

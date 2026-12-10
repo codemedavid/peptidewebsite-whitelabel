@@ -61,6 +61,7 @@ import { TextColorsStyle } from "./components/TextColorsStyle";
 import { BrandStyle } from "./components/BrandStyle";
 import { uiStyleAttr } from "@/lib/storefront/ui-style";
 import { PaidAccessJoinPage, PaidAccessJoinStrip } from "@/modules/paid-access/ui";
+import { captureReferralParam } from "./referral-landing";
 
 // The home/catalog view is what (nearly) every visitor sees, so only its
 // chrome is bundled eagerly above. The secondary sub-pages and the entire
@@ -224,6 +225,8 @@ function Shell({
 
   // Resolve initial route + auth after mount (avoids SSR hash mismatch).
   useEffect(() => {
+    // An invite link (?ref=CODE) pre-fills the checkout's discount code.
+    if (brand.referralsLive) captureReferralParam();
     // No hash means "whatever the server route said": "/" and /p/<slug> are
     // already "home", and /protocols/<key> must not be reset to it.
     setPage((prev) => (window.location.hash ? pageFromHash() : prev));

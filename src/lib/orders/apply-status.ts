@@ -39,6 +39,8 @@ import { revalidateTenant } from "@/lib/tenant/revalidate";
 import { sendOrderUpdate } from "@/lib/community/order-bot.server";
 import type { Order } from "@/storefront/types";
 import { withBuyerChannel, type BuyerChannel } from "@/lib/orders/buyer-contact";
+import { RewardClaimError } from "@/lib/storefront/referrals.server";
+import { reinstateOrderRewardsInTx, settleReferrals } from "@/lib/storefront/referrals-ledger.server";
 
 export type ApplyStatusResult =
   | {
@@ -123,6 +125,11 @@ export async function applyOrderStatusChange(
     if (plan?.changed) {
       next.statusHistory = plan.statusHistory as unknown as Prisma.InputJsonValue;
     }
+    // Re-opening a cancelled order takes back the referral reward it was given
+    // back on cancel (or refuses, with the reason, when it was used since).
+    if (plan?.changed && current.status === "cancelled" && newStatus !== "cancelled") {
+      await reinstateOrderRewardsInTx(db, tenantId, current);
+    }
     // updateMany is tenant-scoped by the extension; the bare-id update isn't.
     // With a precondition, updatedAt joins the WHERE so the check and the write
     // are one statement; zero rows written means a concurrent edit won.
@@ -157,7 +164,13 @@ export async function applyOrderStatusChange(
       prevTracking: current.trackingNumber,
       statusChanged: !!plan?.changed,
     };
+  }).catch((e: unknown) => {
+    // A refused re-open rolls the whole change back; say why.
+    if (e instanceof RewardClaimError) return { refused: e.message };
+    throw e;
   });
+
+  if (result && "refused" in result) return { ok: false, error: result.refused };
 
   if (result && "conflict" in result) {
     const latest = result.row;
@@ -196,6 +209,9 @@ export async function applyOrderStatusChange(
   // Status moved or a tracking number was added → the order bot DMs the buyer
   // in the store chat and pushes their phone (no-op for guest orders and
   // stores without the app community). After the response, like the email.
+  // A referred order that was just confirmed (or cancelled) settles the
+  // referrer's reward. Idempotent and never throws.
+  if (result.statusChanged) after(() => settleReferrals(tenantId));
   if (result.statusChanged || result.row.trackingNumber.trim() !== result.prevTracking.trim()) {
     const update = { tenantId, orderId, statusChanged: result.statusChanged, prevTracking: result.prevTracking };
     after(() => sendOrderUpdate(update));

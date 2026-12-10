@@ -49,6 +49,9 @@ const TENANT_MODELS = new Set<string>([
   "tenantUser",
   "storefrontStaff",
   "storefrontCustomer",
+  // Customer referrals (lib/storefront/referrals.server.ts)
+  "storefrontReferral",
+  "customerReward",
   "branding",
   "tenantSettings",
   "page",

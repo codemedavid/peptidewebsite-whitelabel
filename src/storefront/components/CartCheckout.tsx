@@ -89,6 +89,14 @@ import { applyMarketConfig } from "@/lib/storefront/intl-market";
 import { marketCatalog } from "@/lib/storefront/markets";
 import { reportPresence } from "@/storefront/presence";
 import "./remember-details.css";
+import "./cart-rewards.css";
+import {
+  checkRewardCodeAction,
+  getMyCheckoutRewardsAction,
+  type CheckoutRewards,
+} from "@/actions/referrals";
+import { STORE_CREDIT_CODE } from "@/lib/storefront/referrals";
+import { readCapturedReferral } from "../referral-landing";
 
 type Step = "cart" | "details" | "payment";
 
@@ -206,6 +214,18 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   const [discountInput, setDiscountInput] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
   const [promoError, setPromoError] = useState("");
+  // Customer referrals (lib/storefront/referrals): a code that isn't a store
+  // promo code may be a referral code, a reward voucher or STORE-CREDIT. The
+  // server resolves it (checkRewardCodeAction); `rewardKind` marks the
+  // applied promo as one of those. `myRewards` = the signed-in shopper's
+  // one-tap vouchers and credit.
+  const [rewardKind, setRewardKind] = useState<"referral" | "voucher" | "credit" | null>(null);
+  const [checkingCode, setCheckingCode] = useState(false);
+  const [myRewards, setMyRewards] = useState<CheckoutRewards | null>(null);
+  // Bumped on every code check (and on remove): a server answer that comes
+  // back after a newer check, or after the shopper removed the code, is
+  // dropped instead of overwriting what is on screen.
+  const rewardCheckRef = useRef(0);
   // True while the order is being persisted — drives the disabled/"Placing…"
   // button UI. `placingRef` is the SYNCHRONOUS counterpart: React state lags a
   // render, so two clicks in the same tick (fast double-click, or two different
@@ -624,23 +644,74 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   // it. Validity (active, not expired, under its usage limit, min-purchase met)
   // is shared with the server via promoCodeError, so the apply button and the
   // placement agree on whether a code is honored.
-  const applyPromo = () => {
-    const promo = findPromoCode(promoCodes, discountInput);
-    const err = promoCodeError(promo, subtotal, currency, new Date(), campaignWin);
-    if (err || !promo) {
-      setAppliedPromo(null);
-      setPromoError(err ?? "That code isn't valid.");
+  const applyPromo = async (typed: string = discountInput) => {
+    const code = typed.trim().toUpperCase();
+    const check = ++rewardCheckRef.current;
+    const promo = findPromoCode(promoCodes, code);
+    if (promo || !brand.referralsEntitled) {
+      setCheckingCode(false); // any reward check still in flight is now stale
+      const err = promoCodeError(promo, subtotal, currency, new Date(), campaignWin);
+      if (err || !promo) {
+        setAppliedPromo(null);
+        setPromoError(err ?? "That code isn't valid.");
+        return;
+      }
+      setRewardKind(null);
+      setAppliedPromo(promo);
+      setPromoError("");
       return;
     }
-    setAppliedPromo(promo);
+    // Not a store promo code: ask the server whether it is a referral code,
+    // a reward voucher or store credit (placement re-checks it the same way).
+    setCheckingCode(true);
+    const res = await checkRewardCodeAction({
+      code,
+      subtotal,
+      currency,
+      market,
+      email: customer.email,
+      phone: customer.phone,
+      name: customer.name,
+    }).catch(() => ({ error: "Couldn't check that code. Please try again." }));
+    if (check !== rewardCheckRef.current) return; // a newer check or a remove won
+    setCheckingCode(false);
+    if ("error" in res) {
+      setAppliedPromo(null);
+      setPromoError(res.error);
+      return;
+    }
+    setDiscountInput(code);
+    setRewardKind(res.kind);
+    setAppliedPromo(res.promo);
     setPromoError("");
   };
 
   const removePromo = () => {
+    rewardCheckRef.current += 1;
+    setCheckingCode(false);
     setAppliedPromo(null);
+    setRewardKind(null);
     setDiscountInput("");
     setPromoError("");
   };
+
+  // Referrals: the signed-in shopper's rewards for one-tap use, and the code
+  // from an invite link (?ref=) filled in for them.
+  useEffect(() => {
+    if (!open || !brand.referralsEntitled) return;
+    let alive = true;
+    getMyCheckoutRewardsAction()
+      .then((r) => alive && setMyRewards(r))
+      // No rewards row is the safe fallback: the code box still works.
+      .catch(() => alive && setMyRewards(null));
+    const invited = brand.referralsLive ? readCapturedReferral() : "";
+    if (invited) setDiscountInput((cur) => cur || invited);
+    return () => {
+      alive = false;
+      // Re-read on the next open: an order or a sign-out may have changed it.
+      setMyRewards(null);
+    };
+  }, [open, brand.referralsEntitled, brand.referralsLive]);
 
   // If the cart changes after a code was applied (e.g. items removed so the
   // min-purchase is no longer met), drop the now-invalid code and tell the
@@ -649,6 +720,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   useEffect(() => {
     if (appliedPromo && promoCodeError(appliedPromo, subtotal, currency, new Date(), campaignWin)) {
       setAppliedPromo(null);
+      setRewardKind(null);
       setPromoError("Your discount code no longer applies to this cart.");
     }
   }, [appliedPromo, subtotal, currency, campaignWin]);
@@ -1262,10 +1334,13 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
                 {appliedPromo ? (
                   <div className="sf-cart__promo-applied">
                     <span className="sf-cart__promo-chip">
-                      {appliedPromo.code} —{" "}
-                      {appliedPromo.type === "percent"
-                        ? `${appliedPromo.value}% off`
-                        : `${currency}${appliedPromo.value.toLocaleString()} off`}
+                      {rewardKind === "credit"
+                        ? `Store credit: ${currency}${discountAmount.toLocaleString()} off`
+                        : `${appliedPromo.code}${rewardKind === "referral" ? " (referral)" : ""}: ${
+                            appliedPromo.type === "percent"
+                              ? `${appliedPromo.value}% off`
+                              : `${currency}${Math.min(appliedPromo.value, subtotal).toLocaleString()} off`
+                          }`}
                     </span>
                     <button
                       type="button"
@@ -1276,6 +1351,34 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
                     </button>
                   </div>
                 ) : (
+                  <>
+                  {myRewards && (myRewards.creditBalance > 0 || myRewards.vouchers.length > 0) && (
+                    <div className="sf-cart__rewards" aria-label="Your rewards">
+                      {myRewards.creditBalance > 0 && (
+                        <button
+                          type="button"
+                          className="sf-cart__reward"
+                          disabled={checkingCode}
+                          onClick={() => void applyPromo(STORE_CREDIT_CODE)}
+                        >
+                          Use {currency}
+                          {myRewards.creditBalance.toLocaleString()} store credit
+                        </button>
+                      )}
+                      {myRewards.vouchers.map((v) => (
+                        <button
+                          key={v.code}
+                          type="button"
+                          className="sf-cart__reward"
+                          disabled={checkingCode}
+                          onClick={() => void applyPromo(v.code)}
+                        >
+                          {currency}
+                          {v.amount.toLocaleString()} voucher · {v.code}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="sf-cart__promo-row">
                     <input
                       type="text"
@@ -1293,19 +1396,20 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
-                          applyPromo();
+                          if (!checkingCode) void applyPromo();
                         }
                       }}
                     />
                     <button
                       type="button"
                       className="sf-cart__promo-apply"
-                      disabled={!discountInput.trim()}
-                      onClick={applyPromo}
+                      disabled={!discountInput.trim() || checkingCode}
+                      onClick={() => void applyPromo()}
                     >
-                      Apply
+                      {checkingCode ? "Checking…" : "Apply"}
                     </button>
                   </div>
+                  </>
                 )}
                 {promoError && (
                   <p className="sf-cart__promo-error" role="alert">
