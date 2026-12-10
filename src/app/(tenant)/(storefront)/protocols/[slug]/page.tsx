@@ -22,7 +22,7 @@ import { resolveEntitledPage } from "@/storefront/visibility";
 import { SEED_PROTOCOLS } from "@/storefront/data";
 import type { Protocol } from "@/storefront/types";
 import { imageUrl } from "@/lib/media/image-url";
-import { resolveProtocolImages } from "@/lib/storefront/protocol-images";
+import { isImageOnlyProtocol, resolveProtocolImages } from "@/lib/storefront/protocol-images";
 import { findProtocolIndexByLinkKey } from "@/lib/storefront/protocol-link";
 import { stripProtocolDetails } from "@/lib/storefront/protocol-details";
 import { StorefrontHome } from "../../storefront-home";
@@ -71,7 +71,7 @@ async function loadVisibleProtocols(
 
 /** "Dosage · Frequency · Duration" for a typed protocol; "" for an image guide. */
 function protocolSummary(p: Protocol): string {
-  if ((p.mode ?? "details") === "image") return "";
+  if (isImageOnlyProtocol(p)) return "";
   return [p.dosage, p.frequency, p.duration]
     .map((v) => String(v ?? "").trim())
     .filter(Boolean)

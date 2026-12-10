@@ -18,10 +18,14 @@ import { useStore } from "../store";
 import { saveTrackNoteAction } from "@/actions/storefront-admin";
 import {
   DEFAULT_TRACK_NOTE,
+  MAX_TRACK_NOTE_SCHEDULE,
   TRACK_NOTE_EXAMPLE,
+  TRACK_NOTE_ICONS,
   normalizeTrackNote,
   type TrackNoteConfig,
+  type TrackNoteIcon,
   type TrackNoteRow,
+  type TrackNoteScheduleItem,
 } from "@/lib/storefront/track-note";
 import { TrackNoteCard } from "../components/TrackNoteCard";
 
@@ -30,6 +34,15 @@ import { TrackNoteCard } from "../components/TrackNoteCard";
 function rowsToText(rows: TrackNoteRow[]): string {
   return rows.map((r) => `${r.region} | ${r.estimate}`).join("\n");
 }
+const ICON_LABELS: Record<TrackNoteIcon, string> = {
+  check: "✓ Check",
+  clock: "🕒 Time",
+  box: "📦 Parcel",
+  x: "✕ No / closed",
+  truck: "🚚 Truck",
+  info: "ℹ Info",
+};
+
 function textToRows(text: string): TrackNoteRow[] {
   return text.split(/\n+/).map((line) => {
     const idx = line.indexOf("|");
@@ -47,6 +60,18 @@ export function AdminTrackNote({ brand, onBack }: { brand: Brand; onBack: () => 
   const [subtitle, setSubtitle] = useState(initial.subtitle);
   const [rowsText, setRowsText] = useState(rowsToText(initial.rows));
   const [footnote, setFootnote] = useState(initial.footnote);
+  const [eyebrow, setEyebrow] = useState(initial.eyebrow ?? "");
+  const [heading, setHeading] = useState(initial.heading ?? "");
+  const [intro, setIntro] = useState(initial.intro ?? "");
+  const [schedule, setSchedule] = useState<TrackNoteScheduleItem[]>(initial.schedule ?? []);
+
+  const updateLine = (i: number, patch: Partial<TrackNoteScheduleItem>) =>
+    setSchedule((list) => list.map((item, k) => (k === i ? { ...item, ...patch } : item)));
+  const removeLine = (i: number) => setSchedule((list) => list.filter((_, k) => k !== i));
+  const addLine = () =>
+    setSchedule((list) =>
+      list.length >= MAX_TRACK_NOTE_SCHEDULE ? list : [...list, { icon: "check", text: "" }],
+    );
   const [saving, setSaving] = useState(false);
 
   // Fill the fields with the J&T Davao starter example. Does not save or toggle
@@ -56,29 +81,34 @@ export function AdminTrackNote({ brand, onBack }: { brand: Brand; onBack: () => 
     setSubtitle(TRACK_NOTE_EXAMPLE.subtitle);
     setRowsText(rowsToText(TRACK_NOTE_EXAMPLE.rows));
     setFootnote(TRACK_NOTE_EXAMPLE.footnote);
+    setEyebrow(TRACK_NOTE_EXAMPLE.eyebrow);
+    setHeading(TRACK_NOTE_EXAMPLE.heading);
+    setIntro(TRACK_NOTE_EXAMPLE.intro);
+    setSchedule(TRACK_NOTE_EXAMPLE.schedule);
   };
 
-  // Build the config the way it will persist (normalized) so the preview is
-  // exactly what ships.
-  const draft: TrackNoteConfig = normalizeTrackNote({
+  // Everything the editor owns, in the shape the save action and preview take.
+  const input = {
     enabled,
+    eyebrow,
+    heading,
+    intro,
+    schedule,
     title,
     subtitle,
     rows: textToRows(rowsText),
     footnote,
-  });
+  };
+
+  // Build the config the way it will persist (normalized) so the preview is
+  // exactly what ships.
+  const draft: TrackNoteConfig = normalizeTrackNote(input);
 
   const save = async () => {
     if (saving) return;
     setSaving(true);
     try {
-      const res = await saveTrackNoteAction({
-        enabled,
-        title,
-        subtitle,
-        rows: textToRows(rowsText),
-        footnote,
-      });
+      const res = await saveTrackNoteAction(input);
       if ("error" in res) {
         toast(res.error);
         return;
@@ -152,6 +182,28 @@ export function AdminTrackNote({ brand, onBack }: { brand: Brand; onBack: () => 
               </div>
             </div>
 
+            <h3 className="admin-form__section" style={{ fontSize: 14, marginTop: 8 }}>Section header</h3>
+            <div className="admin-field">
+              <label className="admin-field__label">Eyebrow</label>
+              <input className="admin-input" value={eyebrow} maxLength={120}
+                     onChange={(e) => setEyebrow(e.target.value)}
+                     placeholder="Shipping schedule" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-field__label">Heading</label>
+              <input className="admin-input" value={heading} maxLength={120}
+                     onChange={(e) => setHeading(e.target.value)}
+                     placeholder="PH Nationwide Delivery" />
+            </div>
+            <div className="admin-field">
+              <label className="admin-field__label">Intro line</label>
+              <input className="admin-input" value={intro} maxLength={160}
+                     onChange={(e) => setIntro(e.target.value)}
+                     placeholder="Kindly plan your orders accordingly." />
+              <div className="admin-field__hint">Shown centered above the card. Leave any of these blank to hide it.</div>
+            </div>
+
+            <h3 className="admin-form__section" style={{ fontSize: 14, marginTop: 8 }}>Card</h3>
             <div className="admin-field">
               <label className="admin-field__label">Title</label>
               <input className="admin-input" value={title} maxLength={120}
@@ -166,13 +218,44 @@ export function AdminTrackNote({ brand, onBack }: { brand: Brand; onBack: () => 
               <div className="admin-field__hint">A short qualifier next to the title. Leave blank to hide.</div>
             </div>
             <div className="admin-field">
-              <label className="admin-field__label">Rows</label>
+              <label className="admin-field__label">Schedule</label>
+              {schedule.map((item, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+                  <select className="admin-input" style={{ width: 150, flexShrink: 0 }}
+                          value={item.icon} aria-label={`Icon for line ${i + 1}`}
+                          onChange={(e) => updateLine(i, { icon: e.target.value as TrackNoteIcon })}>
+                    {TRACK_NOTE_ICONS.map((icon) => (
+                      <option key={icon} value={icon}>{ICON_LABELS[icon]}</option>
+                    ))}
+                  </select>
+                  <input className="admin-input" value={item.text} maxLength={160}
+                         aria-label={`Schedule line ${i + 1}`}
+                         onChange={(e) => updateLine(i, { text: e.target.value })}
+                         placeholder="Tuesday, Thursday and Saturday" />
+                  <button type="button" className="admin-btn admin-btn--ghost"
+                          onClick={() => removeLine(i)} aria-label={`Remove line ${i + 1}`}>
+                    ✕
+                  </button>
+                </div>
+              ))}
+              {schedule.length < MAX_TRACK_NOTE_SCHEDULE && (
+                <button type="button" className="admin-btn admin-btn--ghost" onClick={addLine}>
+                  + Add line
+                </button>
+              )}
+              <div className="admin-field__hint">
+                Shipping days, cut-off, pick-up time, closed days. The icon colour shows
+                what each line means.
+              </div>
+            </div>
+            <div className="admin-field">
+              <label className="admin-field__label">Rates / estimates</label>
               <textarea className="admin-textarea" rows={5} value={rowsText}
                         onChange={(e) => setRowsText(e.target.value)}
                         placeholder={"Mindanao | 1–5 days\nMetro Manila & Luzon | 3–7 days"} />
               <div className="admin-field__hint">
-                One region per line, as <code>Region | Estimate</code>. They fill a
-                two-column grid top-to-bottom.
+                One region per line, as <code>Region | Fee or estimate</code>
+                (e.g. <code>Luzon | ₱120</code>). They show as tiles at the bottom of the card.
               </div>
             </div>
             <div className="admin-field">
@@ -180,7 +263,7 @@ export function AdminTrackNote({ brand, onBack }: { brand: Brand; onBack: () => 
               <textarea className="admin-textarea" rows={2} value={footnote}
                         onChange={(e) => setFootnote(e.target.value)}
                         placeholder="* Sending day not counted. · Business days only." />
-              <div className="admin-field__hint">Fine print under the grid. Leave blank to hide.</div>
+              <div className="admin-field__hint">Fine print under the schedule. Leave blank to hide.</div>
             </div>
           </div>
 

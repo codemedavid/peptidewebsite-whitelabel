@@ -2,9 +2,12 @@
 // templates (docs/mobile-admin/TRACKER.md §6: an explicit copy into an editable
 // draft). Pure. Reads branding.config.protocols the same way the storefront and
 // the community cards do (lib/community/cards.server.ts loadProtocolCards).
-// Image-mode protocols are pictures, with no fields to copy, so they're left out.
+// Image-mode protocols are pictures, with no fields to copy, so they're left out
+// (once a picture exists: isImageOnlyProtocol).
 
 import type { TrackerStoreGuide } from "@/lib/mobile/contract";
+import { isImageOnlyProtocol } from "@/lib/storefront/protocol-images";
+import type { Protocol } from "@/storefront/types";
 
 const MAX_GUIDES = 200;
 const MAX_NOTES = 30;
@@ -18,7 +21,7 @@ export function toStoreGuides(config: unknown): TrackerStoreGuide[] {
   for (const raw of list) {
     if (!raw || typeof raw !== "object") continue;
     const p = raw as Record<string, unknown>;
-    if (p.mode === "image") continue;
+    if (isImageOnlyProtocol(p as unknown as Protocol)) continue;
     const name = str(p.name, 120);
     if (!name) continue;
     out.push({

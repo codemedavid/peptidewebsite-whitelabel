@@ -7,6 +7,7 @@ import { LinkifiedText } from "../components/LinkifiedText";
 import { BackLink } from "../components/BackLink";
 import { ShareLinkButton } from "../components/ShareProductButton";
 import {
+  isImageOnlyProtocol,
   resolveProtocolImages,
   PROTOCOL_THUMB_WIDTH,
   PROTOCOL_VIEWER_WIDTH,
@@ -31,13 +32,18 @@ function ProtocolGallery({
   images,
   name,
   onView,
+  isFull = false,
 }: {
   images: string[];
   name: string;
   onView: (image: ViewerImage) => void;
+  /** The images ARE the protocol (image mode): show them large, one per row,
+   *  rendered at the viewer width so chart text stays readable. */
+  isFull?: boolean;
 }) {
+  const width = isFull ? PROTOCOL_VIEWER_WIDTH : PROTOCOL_THUMB_WIDTH;
   return (
-    <div className="protocols__gallery">
+    <div className={`protocols__gallery${isFull ? " protocols__gallery--full" : ""}`}>
       {images.map((src, k) => {
         const alt = `${name} protocol ${k + 1}`;
         return (
@@ -50,7 +56,7 @@ function ProtocolGallery({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={imageUrl(src, { width: PROTOCOL_THUMB_WIDTH })}
+              src={imageUrl(src, { width })}
               alt={alt}
               className="protocols__gallery-img"
               loading="lazy"
@@ -256,7 +262,7 @@ export function ProtocolsPage({
               // to details. Images resolve through the shared helper so a legacy
               // single `image` and the new `images[]` both render.
               const images = resolveProtocolImages(p);
-              const imageOnly = (p.mode ?? "details") === "image" && images.length > 0;
+              const imageOnly = isImageOnlyProtocol(p);
               const index = all.indexOf(p);
               const linkKey = linkKeys[index];
               const isLinked = index === linkedIndex;
@@ -291,7 +297,7 @@ export function ProtocolsPage({
                 </summary>
                 <div className="protocols__item-body">
                   {imageOnly ? (
-                    <ProtocolGallery images={images} name={p.name} onView={setViewer} />
+                    <ProtocolGallery images={images} name={p.name} onView={setViewer} isFull />
                   ) : (
                   <>
                   <ProtocolDetailsIntro protocol={p} onViewPhoto={(src, alt) => setViewer({ src, alt })} />

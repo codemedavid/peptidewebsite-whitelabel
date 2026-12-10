@@ -28,7 +28,7 @@ import { normalizeCoaReports } from "@/lib/storefront/coa";
 import { normalizeReviews } from "@/lib/storefront/reviews";
 import { normalizeNoticeModal } from "@/lib/storefront/notice-modal";
 import { preparePopupForSave, validatePopup, normalizeAnnouncementPopup } from "@/lib/storefront/announcement-popup";
-import { normalizeTrackNote } from "@/lib/storefront/track-note";
+import { mergeTrackNote } from "@/lib/storefront/track-note";
 import { normalizeTimeline } from "@/lib/storefront/timeline";
 import { categoryImage } from "@/lib/storefront/categories";
 import { normalizeSortCategories } from "@/lib/storefront/sort-categories";
@@ -711,8 +711,12 @@ export async function saveTrackNoteAction(input: unknown): Promise<ActionResult>
   }
 
   const slug = await getTenantSlug();
-  const normalized = normalizeTrackNote(input);
-  await patchBrandingConfig(tenantId, { trackNote: normalized });
+  // Patch over the saved note so an editor that doesn't know a field (the
+  // mobile app predates the header + schedule) never wipes it.
+  await updateBrandingConfig(tenantId, (current) => ({
+    ...current,
+    trackNote: mergeTrackNote(current.trackNote, input),
+  }));
 
   revalidateTenant(tenantId, slug);
   return { ok: true };

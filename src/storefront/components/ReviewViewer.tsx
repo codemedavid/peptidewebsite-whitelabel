@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { Brand, Review } from "../types";
 import {
@@ -26,15 +26,23 @@ import {
  * phone, so tapping the image (or the toolbar control) switches to actual size —
  * a bigger fetch from the edge, in a stage that scrolls so the image can be
  * panned. reviewViewerSrc owns both widths; see lib/storefront/review-viewer.
+ *
+ * Also opens COA certificate photos (COAPage maps a report through
+ * coaViewerReview). `closeLabel` names the close control for that surface and
+ * `children` adds extra caption content, such as the lab's verify link.
  */
 export function ReviewViewer({
   review,
   brand,
   onClose,
+  closeLabel = "Close review",
+  children,
 }: {
   review: Review;
   brand: Pick<Brand, "reviewDescStyle">;
   onClose: () => void;
+  closeLabel?: string;
+  children?: ReactNode;
 }) {
   const [zoom, setZoom] = useState<ReviewZoom>("fit");
   const model = buildReviewViewer(review, brand);
@@ -86,8 +94,8 @@ export function ReviewViewer({
           type="button"
           className="sf-review-viewer__btn"
           onClick={onClose}
-          aria-label="Close review"
-          title="Close review"
+          aria-label={closeLabel}
+          title={closeLabel}
         >
           <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 6 6 18" />
@@ -112,7 +120,7 @@ export function ReviewViewer({
         </div>
       )}
 
-      {(model.headline || model.title || model.subtitle || model.badge) && (
+      {(model.headline || model.title || model.subtitle || model.badge || children) && (
         <figcaption
           className="sf-review-viewer__caption"
           onClick={(e) => e.stopPropagation()}
@@ -127,6 +135,7 @@ export function ReviewViewer({
             </p>
           )}
           {model.badge && <span className="sf-review-viewer__badge">{model.badge}</span>}
+          {children}
         </figcaption>
       )}
     </div>

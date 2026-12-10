@@ -8,7 +8,7 @@ import { availableUnits, effectiveStock } from "@/lib/storefront/inventory";
 import { stripMadeToOrder, isMadeToOrder } from "@/lib/storefront/made-to-order";
 import { dbProductToStorefront, type DbProductRow } from "@/lib/storefront/product-mapping";
 import { protocolKey } from "@/lib/storefront/protocol-import";
-import { resolveProtocolImages } from "@/lib/storefront/protocol-images";
+import { isImageOnlyProtocol, resolveProtocolImages } from "@/lib/storefront/protocol-images";
 import { effectiveBasePrice } from "@/lib/storefront/sale";
 import type { TenantContext } from "@/lib/tenant/context";
 import type { Product, Protocol } from "@/storefront/types";
@@ -94,7 +94,7 @@ function toProtocolCard(p: Protocol): ProtocolCard {
   return {
     id: protocolIdFor(p.name),
     name: p.name,
-    mode: p.mode === "image" ? "image" : "text",
+    mode: isImageOnlyProtocol(p) ? "image" : "text",
     dose: p.dosage ?? "",
     frequency: p.frequency ?? "",
     cycle: p.duration ?? "",

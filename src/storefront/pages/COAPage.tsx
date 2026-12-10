@@ -1,10 +1,13 @@
 "use client";
 
+import { useCallback, useState } from "react";
+
 import type { Brand, CoaReport } from "../types";
 import { useStore } from "../store";
 import { BackLink } from "../components/BackLink";
+import { ReviewViewer } from "../components/ReviewViewer";
 import { imageUrl } from "@/lib/media/image-url";
-import { COA_THUMB_WIDTH } from "@/lib/storefront/coa";
+import { COA_THUMB_WIDTH, coaCardAction, coaViewerReview } from "@/lib/storefront/coa";
 
 function CoaBadgeIcon({ name }: { name: string }) {
   const props = {
@@ -44,21 +47,26 @@ function CoaBadgeIcon({ name }: { name: string }) {
   );
 }
 
-function CoaCard({ report }: { report: CoaReport }) {
-  const hasImage = !!report.image;
-  const hasLink = !!report.link;
-  const href = report.link || (hasImage ? report.image : null);
+type CoaCardProps = {
+  report: CoaReport;
+  onView: (report: CoaReport) => void;
+};
+
+function CoaCard({ report, onView }: CoaCardProps) {
+  const action = coaCardAction(report);
+  const hasImage = action.kind === "view";
   const dateLabel = report.date
     ? new Date(report.date).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
     : "";
+  const ctaLabel = hasImage ? "View Certificate" : "View Report";
 
   const content = (
     <>
-      <div className="coa-card__thumb">
+      <div className={`coa-card__thumb${hasImage ? " coa-card__thumb--photo" : ""}`}>
         {hasImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={imageUrl(report.image, { width: COA_THUMB_WIDTH })}
+            src={imageUrl(action.image, { width: COA_THUMB_WIDTH })}
             alt={`${report.name} certificate`}
             loading="lazy"
             decoding="async"
@@ -78,9 +86,9 @@ function CoaCard({ report }: { report: CoaReport }) {
         <div className="coa-card__name">{report.name}</div>
         <div className="coa-card__lab">{report.lab || "Lab Report"}</div>
         {dateLabel && <div className="coa-card__date">{dateLabel}</div>}
-        {(hasImage || hasLink) && (
+        {action.kind !== "none" && (
           <span className="coa-card__cta">
-            {hasLink ? "View Report" : "View Certificate"}
+            {ctaLabel}
             <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
               <path d="M5 12h14M13 5l7 7-7 7" />
             </svg>
@@ -90,18 +98,50 @@ function CoaCard({ report }: { report: CoaReport }) {
     </>
   );
 
-  return href ? (
-    <a className="coa-card" href={href} target="_blank" rel="noopener noreferrer">
-      {content}
-    </a>
-  ) : (
-    <div className="coa-card coa-card--inert">{content}</div>
+  // A certificate photo opens large on the page; the customer never has to
+  // leave for the lab's website. A link-only report still opens its link.
+  if (action.kind === "view") {
+    return (
+      <button type="button" className="coa-card coa-card--button" onClick={() => onView(report)}>
+        {content}
+      </button>
+    );
+  }
+  if (action.kind === "link") {
+    return (
+      <a className="coa-card" href={action.href} target="_blank" rel="noopener noreferrer">
+        {content}
+      </a>
+    );
+  }
+  return <div className="coa-card coa-card--inert">{content}</div>;
+}
+
+function CoaViewer({ report, onClose }: { report: CoaReport; onClose: () => void }) {
+  const action = coaCardAction(report);
+  const verifyHref = action.kind === "view" ? action.verifyHref : "";
+  return (
+    <ReviewViewer review={coaViewerReview(report)} brand={{}} onClose={onClose} closeLabel="Close certificate">
+      {verifyHref && (
+        <a
+          className="coa-viewer__verify"
+          href={verifyHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+        >
+          Verify on the lab&apos;s website
+        </a>
+      )}
+    </ReviewViewer>
   );
 }
 
 export function COAPage({ brand, onBack }: { brand: Brand; onBack: () => void }) {
   const { coaReports: reports } = useStore();
   const partners = brand.coaPartners || [];
+  const [viewing, setViewing] = useState<CoaReport | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
 
   return (
     <section className="page" id="coa">
@@ -146,7 +186,7 @@ export function COAPage({ brand, onBack }: { brand: Brand; onBack: () => void })
         ) : (
           <div className="coa__grid">
             {reports.map((r, i) => (
-              <CoaCard key={r.id || i} report={r} />
+              <CoaCard key={r.id || i} report={r} onView={setViewing} />
             ))}
           </div>
         )}
@@ -177,6 +217,7 @@ export function COAPage({ brand, onBack }: { brand: Brand; onBack: () => void })
           </div>
         </div>
       </div>
+      {viewing && <CoaViewer report={viewing} onClose={closeViewer} />}
     </section>
   );
 }

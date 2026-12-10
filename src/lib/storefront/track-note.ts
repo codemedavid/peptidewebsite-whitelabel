@@ -23,9 +23,24 @@ export type TrackNoteRow = {
   estimate: string;
 };
 
+/** Icons a schedule line may carry. A closed list, so stored config can only
+ *  ever pick a glyph the card knows how to draw. */
+export const TRACK_NOTE_ICONS = ["check", "clock", "box", "x", "truck", "info"] as const;
+export type TrackNoteIcon = (typeof TRACK_NOTE_ICONS)[number];
+
+/** One schedule line inside the card, e.g. clock + "Cut-off 12pm". */
+export type TrackNoteScheduleItem = { icon: TrackNoteIcon; text: string };
+
 export type TrackNoteConfig = {
   /** Store-owner on/off (store admin editor). Off → card hidden even with copy. */
   enabled: boolean;
+  /** Section header above the card (all optional, "" = not shown): a small
+   *  caps eyebrow, a large heading and a one-line intro. */
+  eyebrow: string;
+  heading: string;
+  intro: string;
+  /** Icon + text lines inside the card: shipping days, cut-off, pick-up… */
+  schedule: TrackNoteScheduleItem[];
   /** Card heading, e.g. "J&T Express Delivery Estimates". */
   title: string;
   /** Small muted qualifier next to the title, e.g. "from Davao City". */
@@ -42,6 +57,9 @@ const MAX_SUBTITLE = 120;
 const MAX_CELL = 80;
 const MAX_FOOTNOTE = 400;
 export const MAX_TRACK_NOTE_ROWS = 12;
+export const MAX_TRACK_NOTE_SCHEDULE = 8;
+const MAX_HEADING = 120;
+const MAX_LINE = 160;
 
 /**
  * The off-by-default baseline for EVERY tenant. Empty content + disabled, so a
@@ -51,6 +69,10 @@ export const MAX_TRACK_NOTE_ROWS = 12;
  */
 export const DEFAULT_TRACK_NOTE: TrackNoteConfig = {
   enabled: false,
+  eyebrow: "",
+  heading: "",
+  intro: "",
+  schedule: [],
   title: "",
   subtitle: "",
   rows: [],
@@ -66,6 +88,14 @@ export const DEFAULT_TRACK_NOTE: TrackNoteConfig = {
  */
 export const TRACK_NOTE_EXAMPLE: TrackNoteConfig = {
   enabled: true,
+  eyebrow: "Shipping schedule",
+  heading: "Nationwide Delivery",
+  intro: "Kindly plan your orders accordingly.",
+  schedule: [
+    { icon: "check", text: "Ships Monday to Saturday" },
+    { icon: "clock", text: "Cut-off 12pm" },
+    { icon: "x", text: "No pick up on Sundays" },
+  ],
   title: "J&T Express Delivery Estimates",
   subtitle: "from Davao City",
   rows: [
@@ -108,6 +138,22 @@ function rowList(raw: unknown): TrackNoteRow[] {
     .slice(0, MAX_TRACK_NOTE_ROWS);
 }
 
+function isIcon(v: unknown): v is TrackNoteIcon {
+  return typeof v === "string" && (TRACK_NOTE_ICONS as readonly string[]).includes(v);
+}
+
+/** Untrusted schedule → trimmed lines with a known icon; blanks dropped, capped. */
+function scheduleList(raw: unknown): TrackNoteScheduleItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((entry) => {
+      const o = asObject(entry);
+      return { icon: isIcon(o.icon) ? o.icon : "check", text: str(o.text, MAX_LINE, "") };
+    })
+    .filter((item) => item.text.length > 0)
+    .slice(0, MAX_TRACK_NOTE_SCHEDULE);
+}
+
 /**
  * Coerce untrusted track-note config into a closed, safe shape before it is
  * written to branding.config (or read back at render). Strict boolean gate flag,
@@ -120,6 +166,10 @@ export function normalizeTrackNote(input: unknown): TrackNoteConfig {
 
   return {
     enabled: o.enabled === true,
+    eyebrow: str(o.eyebrow, MAX_SUBTITLE, ""),
+    heading: str(o.heading, MAX_HEADING, ""),
+    intro: str(o.intro, MAX_LINE, ""),
+    schedule: scheduleList(o.schedule),
     title: str(o.title, MAX_TITLE, DEFAULT_TRACK_NOTE.title),
     subtitle: str(o.subtitle, MAX_SUBTITLE, DEFAULT_TRACK_NOTE.subtitle),
     rows: rowList(o.rows),
@@ -133,5 +183,20 @@ export function normalizeTrackNote(input: unknown): TrackNoteConfig {
  * enabled-but-empty config, → hidden.
  */
 export function isTrackNoteVisible(cfg: TrackNoteConfig | null | undefined): boolean {
-  return !!cfg && cfg.enabled === true && (cfg.title.length > 0 || cfg.rows.length > 0);
+  if (!cfg || cfg.enabled !== true) return false;
+  return (
+    cfg.title.length > 0 ||
+    cfg.rows.length > 0 ||
+    (cfg.heading ?? "").length > 0 ||
+    (cfg.schedule ?? []).length > 0
+  );
+}
+
+/**
+ * A save is a patch over the saved note: a field the sender left out keeps its
+ * saved value. Older editors (the mobile app) send only the original five
+ * fields, and must not wipe the header and schedule set on the website.
+ */
+export function mergeTrackNote(prev: unknown, patch: unknown): TrackNoteConfig {
+  return normalizeTrackNote({ ...asObject(prev), ...asObject(patch) });
 }

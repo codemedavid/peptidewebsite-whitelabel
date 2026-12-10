@@ -29,6 +29,17 @@ export function resolveProtocolImages(p: Protocol): string[] {
 }
 
 /**
+ * Whether a protocol is shown as its uploaded image(s) alone, hiding the typed
+ * fields. Image mode only takes effect once an image exists: an owner can switch
+ * a protocol to photo before uploading the photo, and until then the written
+ * fields are all a customer has. Every reader (storefront page, share link,
+ * tracker guides, community cards) goes through this one rule.
+ */
+export function isImageOnlyProtocol(p: Protocol): boolean {
+  return (p.mode ?? "details") === "image" && resolveProtocolImages(p).length > 0;
+}
+
+/**
  * Render widths for a protocol's images. Guide pages are documents, not
  * photography: a tenant can carry dozens of them on one page, so the gallery
  * asks ImageKit for a thumbnail sized to the grid cell (max ~380px wide at 2x

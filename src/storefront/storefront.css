@@ -1854,72 +1854,156 @@
 .sf-root .track-form .input-wrap { flex: 1; height: 56px; min-width: 0; }
 .sf-root .track-form .btn { height: 56px; padding-inline: 28px; flex-shrink: 0; }
 
-/* Delivery-estimate note (owner-editable), shown under the search box. */
+/* Delivery note (owner-editable, lib/storefront/track-note), shown under the
+   search box: an optional centered section header, then one card with the
+   courier, an icon schedule, fine print and a tinted rate strip. */
+.sf-root .track-note-wrap {
+  margin: 32px 0 28px;
+  text-align: left;
+}
+.sf-root .track-note__section-head {
+  text-align: center;
+  margin: 0 auto 22px;
+  max-width: 560px;
+}
+.sf-root .track-note__eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--brand-main) 80%, transparent);
+}
+.sf-root .track-note__eyebrow::after {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 1px;
+  margin: 12px auto 0;
+  background: color-mix(in srgb, var(--brand-accent) 55%, transparent);
+}
+.sf-root .track-note__heading {
+  margin: 18px 0 0;
+  font-family: var(--brand-heading-font);
+  font-size: clamp(30px, 1.4rem + 2.6vw, 44px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: var(--brand-main);
+}
+.sf-root .track-note__intro {
+  margin: 14px 0 0;
+  font-size: 15px;
+  color: var(--brand-text);
+}
 .sf-root .track-note {
-  margin-top: 20px;
-  margin-bottom: 24px;
+  max-width: 540px;
+  margin: 0 auto;
   background: var(--brand-surface);
   border: var(--brand-border-width) solid var(--brand-border);
-  border-radius: var(--radius-lg);
-  padding: clamp(16px, 2vw, 24px);
-  box-shadow: var(--shadow-sm);
+  border-radius: clamp(24px, 4vw, 34px);
+  padding: clamp(22px, 4vw, 30px);
+  box-shadow: 0 18px 50px -30px color-mix(in srgb, var(--brand-main) 30%, transparent);
 }
 .sf-root .track-note__head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
+  gap: 14px;
 }
 .sf-root .track-note__icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
   color: var(--brand-accent);
+  background: color-mix(in srgb, var(--brand-button-2, var(--brand-accent)) 16%, var(--brand-surface));
 }
 .sf-root .track-note__icon svg { width: 20px; height: 20px; }
+.sf-root .track-note__head-text { display: grid; gap: 2px; min-width: 0; }
 .sf-root .track-note__title {
-  font-weight: 700;
-  font-size: 15px;
+  font-family: var(--brand-heading-font);
+  font-size: clamp(20px, 1.15rem + 0.4vw, 23px);
+  font-weight: 500;
+  line-height: 1.2;
   color: var(--brand-main);
 }
-.sf-root .track-note__sub {
+.sf-root .track-note__sub { font-size: 13px; color: var(--brand-text-muted); }
+.sf-root .track-note__schedule {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.sf-root .track-note__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--brand-text);
+}
+.sf-root .track-note__line-icon {
   display: inline-flex;
-  gap: 6px;
-  font-size: 13px;
+  flex-shrink: 0;
+  margin-top: 1px;
   color: var(--brand-text-muted);
 }
-.sf-root .track-note__dot { opacity: 0.7; }
+.sf-root .track-note__line-icon svg { width: 17px; height: 17px; }
+/* Icon colour carries meaning: a yes, a time, a parcel, a no. */
+.sf-root .track-note__line[data-icon="check"] .track-note__line-icon { color: var(--brand-success, #22B07D); }
+.sf-root .track-note__line[data-icon="clock"] .track-note__line-icon { color: var(--brand-button-2, var(--brand-accent)); }
+.sf-root .track-note__line[data-icon="box"] .track-note__line-icon { color: var(--brand-accent); }
+.sf-root .track-note__line[data-icon="x"] .track-note__line-icon { color: var(--brand-danger, #D64545); }
+.sf-root .track-note__footnote {
+  margin: 20px 0 0;
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--brand-text-muted);
+}
 .sf-root .track-note__grid {
-  margin: 0;
+  margin: 20px 0 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 40px;
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  gap: 14px 6px;
+  padding: 20px 10px;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--brand-accent) 6%, var(--brand-surface));
+  border: 1px solid color-mix(in srgb, var(--brand-accent) 16%, transparent);
 }
 .sf-root .track-note__row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
   min-width: 0;
+  text-align: center;
 }
 .sf-root .track-note__region {
   min-width: 0;
-  font-size: 14px;
-  color: var(--brand-text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brand-text);
 }
 .sf-root .track-note__estimate {
   margin: 0;
-  font-weight: 700;
-  font-size: 14px;
-  color: var(--brand-main);
-  white-space: nowrap;
+  font-family: var(--brand-heading-font);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1;
+  /* Accent nudged toward the main ink: a pastel accent alone is too faint as
+     text on the tinted strip; a light mix keeps the pink, stays readable. */
+  color: color-mix(in srgb, var(--brand-accent) 72%, var(--brand-main));
 }
-.sf-root .track-note__footnote {
-  margin: 16px 0 0;
-  font-size: 12px;
-  color: var(--brand-text-muted);
-}
-@media (max-width: 520px) {
-  .sf-root .track-note__grid { grid-template-columns: 1fr; }
+@media (max-width: 420px) {
+  .sf-root .track-note__grid { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+  .sf-root .track-note__line { font-size: 14px; }
 }
 
 /* Owner-written Timeline (lib/storefront/timeline). "card" = Track page,
@@ -11849,3 +11933,43 @@
   .sf-root .adm-unlock-card { transition: none; }
   .sf-root .adm-unlock-card:hover { transform: none; }
 }
+
+/* ── COA certificate photo + image-only protocols, shown large (2026-12-10) ──
+   A report with an uploaded certificate photo opens that photo in the shared
+   ReviewViewer instead of the lab's website, so the card is a <button>: reset
+   its UA chrome so it matches the <a> cards. The thumbnail shows the whole
+   certificate (portrait, uncropped) rather than a 4:3 crop. Appended last on
+   purpose: see the storefront.css cascade note. */
+.sf-root .coa-card--button {
+  font: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: zoom-in;
+  width: 100%;
+}
+.sf-root .coa-card--button:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 3px;
+}
+.sf-root .coa-card__thumb--photo {
+  aspect-ratio: 3 / 4;
+  background: color-mix(in srgb, var(--brand-text) 4%, var(--brand-surface));
+}
+.sf-root .coa-card__thumb--photo img { object-fit: contain; }
+.sf-root .coa-viewer__verify {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sf-root .coa-viewer__verify:hover { color: #fff; }
+
+/* Image-mode protocol: the images ARE the guide, so give them the full width
+   of the entry, one per row, instead of a grid of small thumbnails. */
+.sf-root .protocols__gallery--full {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.sf-root .protocols__gallery--full .protocols__gallery-btn { width: 100%; max-width: 900px; }
+.sf-root .protocols__gallery--full .protocols__gallery-img { max-height: none; }

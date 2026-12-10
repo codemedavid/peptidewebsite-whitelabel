@@ -23,6 +23,9 @@ import {
   normalizeTrackNote,
   isTrackNoteVisible,
   MAX_TRACK_NOTE_ROWS,
+  MAX_TRACK_NOTE_SCHEDULE,
+  TRACK_NOTE_ICONS,
+  mergeTrackNote,
   type TrackNoteConfig,
 } from "../src/lib/storefront/track-note";
 
@@ -167,6 +170,75 @@ check("enabled but empty (never edited) → NOT visible (no auto-show)", () => {
 check("a fully normalized enabled config with content is visible end-to-end", () => {
   const cfg: TrackNoteConfig = normalizeTrackNote(TRACK_NOTE_EXAMPLE as unknown);
   assert.equal(isTrackNoteVisible(cfg), true);
+});
+
+// ── section header + schedule list (2026-12-10 design upgrade) ─────────────
+console.log("\nSection header + schedule");
+
+check("defaults carry an empty header and schedule", () => {
+  assert.equal(DEFAULT_TRACK_NOTE.eyebrow, "");
+  assert.equal(DEFAULT_TRACK_NOTE.heading, "");
+  assert.equal(DEFAULT_TRACK_NOTE.intro, "");
+  assert.deepEqual(DEFAULT_TRACK_NOTE.schedule, []);
+});
+
+check("header copy is trimmed and kept", () => {
+  const out = normalizeTrackNote({ eyebrow: " Shipping schedule ", heading: "PH Nationwide Delivery", intro: "Plan ahead." });
+  assert.equal(out.eyebrow, "Shipping schedule");
+  assert.equal(out.heading, "PH Nationwide Delivery");
+  assert.equal(out.intro, "Plan ahead.");
+});
+
+check("schedule keeps text + a known icon, drops blanks", () => {
+  const out = normalizeTrackNote({
+    schedule: [
+      { icon: "check", text: " Tue, Thu, Sat " },
+      { icon: "clock", text: "Cut-off 12pm" },
+      { icon: "x", text: "" },
+      "garbage",
+    ],
+  });
+  assert.deepEqual(out.schedule, [
+    { icon: "check", text: "Tue, Thu, Sat" },
+    { icon: "clock", text: "Cut-off 12pm" },
+  ]);
+});
+
+check("an unknown icon falls back to check (never an arbitrary string)", () => {
+  const out = normalizeTrackNote({ schedule: [{ icon: "<script>", text: "Hi" }] });
+  assert.equal(out.schedule[0].icon, "check");
+  assert.ok(TRACK_NOTE_ICONS.includes(out.schedule[0].icon));
+});
+
+check("schedule is capped", () => {
+  const many = Array.from({ length: 50 }, (_, i) => ({ icon: "check", text: `Item ${i}` }));
+  assert.equal(normalizeTrackNote({ schedule: many }).schedule.length, MAX_TRACK_NOTE_SCHEDULE);
+});
+
+check("a schedule-only or heading-only note is visible", () => {
+  assert.equal(isTrackNoteVisible(normalizeTrackNote({ enabled: true, schedule: [{ icon: "check", text: "Tue" }] })), true);
+  assert.equal(isTrackNoteVisible(normalizeTrackNote({ enabled: true, heading: "PH Delivery" })), true);
+});
+
+console.log("\nmergeTrackNote — a save never wipes fields the sender left out");
+
+check("a save from an older editor (no header/schedule) keeps the saved ones", () => {
+  const prev = normalizeTrackNote({ enabled: true, heading: "PH Nationwide Delivery", schedule: [{ icon: "clock", text: "Cut-off 12pm" }] });
+  const out = mergeTrackNote(prev, { enabled: true, title: "J&T", subtitle: "", rows: [], footnote: "" });
+  assert.equal(out.heading, "PH Nationwide Delivery");
+  assert.deepEqual(out.schedule, [{ icon: "clock", text: "Cut-off 12pm" }]);
+  assert.equal(out.title, "J&T");
+});
+
+check("a field the sender DID send wins, including a cleared one", () => {
+  const prev = normalizeTrackNote({ heading: "Old", schedule: [{ icon: "check", text: "A" }] });
+  const out = mergeTrackNote(prev, { heading: "", schedule: [] });
+  assert.equal(out.heading, "");
+  assert.deepEqual(out.schedule, []);
+});
+
+check("garbage previous config is ignored", () => {
+  assert.deepEqual(mergeTrackNote("nope", null), DEFAULT_TRACK_NOTE);
 });
 
 // ──────────────────────────────── summary ───────────────────────────────────

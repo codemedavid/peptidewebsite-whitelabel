@@ -17,6 +17,7 @@
 import assert from "node:assert";
 
 import {
+  isImageOnlyProtocol,
   resolveProtocolImages,
   MAX_PROTOCOL_IMAGES,
 } from "../src/lib/storefront/protocol-images";
@@ -106,6 +107,31 @@ check("tolerates non-array garbage in images without throwing", () => {
 
 check("MAX_PROTOCOL_IMAGES is a sane positive cap", () => {
   assert.ok(MAX_PROTOCOL_IMAGES >= 2 && MAX_PROTOCOL_IMAGES <= 50);
+});
+
+console.log("\nisImageOnlyProtocol");
+
+check("image mode WITH an uploaded image is image-only", () => {
+  assert.equal(isImageOnlyProtocol(protocol({ mode: "image", images: ["a.jpg"] })), true);
+});
+
+check("image mode with a legacy single image is image-only", () => {
+  assert.equal(isImageOnlyProtocol(protocol({ mode: "image", image: "a.jpg" })), true);
+});
+
+check("image mode with NO image yet still shows the typed details", () => {
+  // An owner switches a protocol to photo before uploading the photo. Until it
+  // exists the written fields are all the customer has — never a blank entry.
+  assert.equal(isImageOnlyProtocol(protocol({ mode: "image", images: [] })), false);
+  assert.equal(isImageOnlyProtocol(protocol({ mode: "image", images: ["  "] })), false);
+});
+
+check("details mode is never image-only, even with supporting images", () => {
+  assert.equal(isImageOnlyProtocol(protocol({ mode: "details", images: ["a.jpg"] })), false);
+});
+
+check("legacy rows with no mode default to details", () => {
+  assert.equal(isImageOnlyProtocol(protocol({ mode: undefined, images: ["a.jpg"] })), false);
 });
 
 // ─────────────────────────────────── summary ────────────────────────────────

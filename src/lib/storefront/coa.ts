@@ -12,7 +12,7 @@
  * Pure module (no DB, no Next runtime, no browser). Covered by scripts/test-coa.ts.
  */
 
-import type { CoaReport } from "@/storefront/types";
+import type { CoaReport, Review } from "@/storefront/types";
 import { safeHttpUrl } from "@/lib/storefront/hero-links";
 
 /** Hard caps so a malformed/hostile blob can never bloat branding.config. */
@@ -51,8 +51,46 @@ export function normalizeCoaReports(input: unknown): CoaReport[] {
 
 /**
  * Render width for a certificate thumbnail. The COA card crops the scan into a
- * 4:3 box roughly 340 px wide, so 640 covers a 2x display while keeping a page
- * of dozens of reports off the multi-megabyte path. Clicking a card still opens
- * the full hosted certificate, untransformed, in a new tab.
+ * portrait box roughly 340 px wide, so 640 covers a 2x display while keeping a
+ * page of dozens of reports off the multi-megabyte path. Tapping a card opens
+ * the certificate large in the on-page viewer (see coaCardAction).
  */
 export const COA_THUMB_WIDTH = 640;
+
+/** What tapping a COA card does. */
+export type CoaCardAction =
+  | { kind: "view"; image: string; verifyHref: string }
+  | { kind: "link"; href: string }
+  | { kind: "none" };
+
+/**
+ * A report with a certificate photo opens that photo, large, on the page: the
+ * customer reads the certificate without leaving for the lab's website. The
+ * lab link, when there is one, stays available as a secondary verify link in
+ * the viewer. A link-only report opens the link as before.
+ */
+export function coaCardAction(report: Pick<CoaReport, "image" | "link">): CoaCardAction {
+  const image = (report.image ?? "").trim();
+  const link = (report.link ?? "").trim();
+  if (image) return { kind: "view", image, verifyHref: link };
+  if (link) return { kind: "link", href: link };
+  return { kind: "none" };
+}
+
+/**
+ * The report in the shape the shared ReviewViewer renders: lab as the eyebrow,
+ * product name as the title, purity and test date as the caption line.
+ */
+export function coaViewerReview(report: CoaReport): Review {
+  const purity = (report.purity ?? "").trim();
+  const date = (report.date ?? "").trim();
+  return {
+    headline: (report.lab ?? "").trim() || "Lab Report",
+    title: (report.name ?? "").trim(),
+    subtitle: [purity ? `Purity ${purity}` : "", date ? `Tested ${date}` : ""]
+      .filter(Boolean)
+      .join(" · "),
+    badge: "",
+    image: (report.image ?? "").trim(),
+  };
+}

@@ -139,6 +139,7 @@
     "test:review-viewer": "tsx scripts/test-review-viewer.ts",
     "test:data-export": "tsx scripts/test-data-export.ts",
     "test:coa": "tsx scripts/test-coa.ts",
+    "test:coa-viewer": "tsx scripts/test-coa-viewer.ts",
     "test:admin-fee-once": "tsx scripts/test-admin-fee-once.ts",
     "test:linkify": "tsx scripts/test-linkify.ts",
     "test:gb-member-orders": "tsx scripts/test-gb-member-orders.ts",
