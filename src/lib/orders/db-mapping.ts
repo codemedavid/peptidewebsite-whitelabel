@@ -19,6 +19,7 @@ import { normalizeOrderPaymentFee } from "@/lib/storefront/payment-fee";
 import { normalizeCustomerNote } from "@/lib/orders/customer-note";
 import { normalizeBuyerChannel } from "@/lib/orders/buyer-contact";
 import { promoLabel } from "@/lib/storefront/promo";
+import { normalizeOrderRaffle } from "@/lib/storefront/raffle";
 import { ADMIN_FEE_LABEL_DEFAULT, ADMIN_FEE_LABEL_MAX } from "@/lib/storefront/admin-fee";
 import type { Order, OrderGbTotals, OrderItem, OrderRefundStatus, OrderStatusEvent } from "@/storefront/types";
 
@@ -46,6 +47,10 @@ export function normalizeItems(input: unknown): OrderItem[] {
       price: Math.max(0, num(x.price)),
       ...(x.productId ? { productId: str(x.productId, 64) } : {}),
       ...(x.variation ? { variation: str(x.variation, 80) } : {}),
+      // A raffle slot request. Safe to accept from a checkout payload: the
+      // server drops these lines and re-adds its own at the config price
+      // (orders.ts applyRaffle), so the flag can never price anything.
+      ...(x.raffleSlot === true ? { raffleSlot: true as const } : {}),
     };
   });
 }
@@ -80,6 +85,8 @@ export function storedItems(input: unknown): OrderItem[] {
  *  ligwak'd line moves nothing — its vials went back when the lock ran. */
 export function stockItems(input: unknown): OrderItem[] {
   return storedItems(input)
+    // A raffle slot is not inventory.
+    .filter((item) => !item.raffleSlot)
     .map(({ cancelledQty, ...item }) => ({ ...item, qty: item.qty - (cancelledQty ?? 0) }))
     .filter((item) => item.qty > 0);
 }
@@ -258,6 +265,8 @@ export type DbOrderRow = {
   adminFee: unknown;
   paymentFee: unknown;
   discount: unknown;
+  /** Raffle tickets stamp. Optional: older selects and demo rows don't carry it. */
+  raffle?: unknown;
   courier: string;
   trackingNumber: string;
   shippingNote: string;
@@ -321,5 +330,8 @@ export function dbOrderToStorefront(row: DbOrderRow): Order {
   const withCurrency = currency ? { ...withDeleted, currency } : withDeleted;
   // Server stamps on stored lines and the Ligwak re-total ride the same rule:
   // from the ROW only. storedItems is index-aligned with normalizeItems.
-  return { ...withCurrency, items: storedItems(row.items), ...rowAllocation(row) };
+  // Raffle tickets: server-stamped at placement, from the ROW only.
+  const raffle = normalizeOrderRaffle(row.raffle);
+  const withRaffle = raffle ? { ...withCurrency, raffle } : withCurrency;
+  return { ...withRaffle, items: storedItems(row.items), ...rowAllocation(row) };
 }

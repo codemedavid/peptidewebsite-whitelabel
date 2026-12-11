@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GroupBuyJoinState, PlaceShopOrderRequest, ShopCatalog, ShopOrdersResponse, ShopQuoteRequest } from "@shop-contract";
+import type { GroupBuyJoinState, PlaceShopOrderRequest, ShopCatalog, ShopOrdersResponse, ShopQuoteRequest, ShopRaffle } from "@shop-contract";
 import * as WebBrowser from "expo-web-browser";
 import type { UploadFile } from "@/api/client";
 import { shopApi, shopKeys, type GroupBuyJoinStepResult } from "./api";
+import { useNow } from "@/features/community/hooks/useMotion";
 import { reconcileCart, type CartRow } from "./lib/cart";
+import { clampSlots, isRaffleLive, slotsAllowed } from "./lib/raffle";
 import { useShop } from "./ShopProvider";
 
 const CATALOG_STALE_MS = 60_000;
 const QUOTE_DEBOUNCE_MS = 450;
+/** The raffle window is re-checked on this clock (it ships a window, not a "live" flag). */
+const RAFFLE_TICK_MS = 60_000;
 
 /** The shop's catalog for whoever is shopping (guest → ?store=, customer → session). */
 export function useCatalog() {
@@ -29,6 +33,23 @@ export function useCatalog() {
 export function useCartRows(catalog: ShopCatalog | undefined): CartRow[] {
   const { lines } = useShop();
   return useMemo(() => (catalog ? reconcileCart(lines, catalog).rows : []), [catalog, lines]);
+}
+
+/** The catalog's raffle while the phone's clock says it is live, else null. */
+export function useLiveRaffle(raffle: ShopRaffle | null | undefined): ShopRaffle | null {
+  const now = useNow(RAFFLE_TICK_MS);
+  return raffle && isRaffleLive(raffle, now) ? raffle : null;
+}
+
+/**
+ * The raffle slots this cart sends with its quote and order: the saved count,
+ * but 0 unless the raffle is live and this cart may buy slots (so an ended
+ * raffle never leaves a cart stuck on the server's refusal).
+ */
+export function useCartSlots(raffle: ShopRaffle | null, hasProducts: boolean): number {
+  const { raffleSlots } = useShop();
+  // `raffle` is already live-filtered (useLiveRaffle).
+  return raffle && slotsAllowed(raffle, hasProducts) ? clampSlots(raffleSlots) : 0;
 }
 
 function useDebounced<T>(value: T, ms: number): T {
@@ -53,7 +74,8 @@ export function useQuote(body: ShopQuoteRequest | null) {
   const q = useQuery({
     queryKey: shopKeys.quote(scope, request ?? { lines: [] }),
     queryFn: () => shopApi.quote(who, request as ShopQuoteRequest),
-    enabled: mode !== "off" && !!request && request.lines.length > 0,
+    // A raffle-slots-only cart has no lines but still needs the server's price.
+    enabled: mode !== "off" && !!request && (request.lines.length > 0 || (request.raffleSlots ?? 0) > 0),
     placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 60_000,

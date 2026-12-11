@@ -79,8 +79,9 @@ export function parseStoredCart(raw: string | null): CartLine[] {
   return out;
 }
 
-export function serializeCart(lines: CartLine[]): string {
-  return JSON.stringify({ v: 1, lines });
+/** The saved cart blob. Raffle slots ride beside the lines (older builds read only `lines`). */
+export function serializeCart(lines: CartLine[], raffleSlots = 0): string {
+  return JSON.stringify(raffleSlots > 0 ? { v: 1, lines, raffleSlots } : { v: 1, lines });
 }
 
 // ── cart × catalog ───────────────────────────────────────────────────────────

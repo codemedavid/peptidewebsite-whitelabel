@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { imageUrl } from "@/lib/media/image-url";
 import { useStore } from "../store";
 import { QtyField } from "./QtyField";
-import type { ContactChannel, Order, PromoCode } from "../types";
+import type { ContactChannel, Order, OrderItem, PromoCode } from "../types";
 import { adminFeeWaivedAction, uploadPaymentProofAction, placeStorefrontOrderAction } from "@/actions/orders";
 import { getMyCheckoutDetailsAction } from "@/actions/customer-accounts";
 import { classifyProofFile } from "@/lib/upload/image-file";
@@ -95,6 +95,8 @@ import {
   getMyCheckoutRewardsAction,
   type CheckoutRewards,
 } from "@/actions/referrals";
+import { RAFFLE_SLOT_NAME, isRaffleLive, slotsAllowed } from "@/lib/storefront/raffle";
+import { RaffleCartPanel } from "./RaffleCartPanel";
 import { STORE_CREDIT_CODE } from "@/lib/storefront/referrals";
 import { readCapturedReferral } from "../referral-landing";
 
@@ -104,6 +106,9 @@ type Step = "cart" | "details" | "payment";
  *  server whether the admin fee is waived (adminFeeWaivedAction). */
 const FEE_WAIVER_DEBOUNCE_MS = 500;
 
+
+/** Checkout fields a slots-only raffle order doesn't need. */
+const ADDRESS_FIELD_KEYS: ReadonlySet<string> = new Set(["address", "barangay", "city", "province", "postal", "country"]);
 export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => void }) {
   const store = useStore();
   const { cart, products, refreshProducts, couriers, setOrders, setMyOrders, setLineQty, removeLine, clearCart, toast, cartMarket } = store;
@@ -271,6 +276,22 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   // for International — or every refresh would put peso prices back.
   const catalog = useMemo(() => (market ? marketCatalog(products, market) : products), [market, products]);
   const lines = useMemo(() => liveCartLines(cart, catalog), [cart, catalog]);
+  // Raffle promo (lib/storefront/raffle): the window ships with the brand and
+  // this browser's clock decides "live". Slots ride beside the cart as one
+  // virtual line the server re-prices; a slots-only cart skips shipping.
+  // International carts take no part (the raffle is priced locally).
+  const raffle = brand.raffle && market !== "international" && isRaffleLive(brand.raffle, true) ? brand.raffle : null;
+  const canBuySlots = !!raffle && slotsAllowed(raffle, lines.length > 0);
+  const slotCount = canBuySlots ? store.raffleSlots : 0;
+  const slotOnly = lines.length === 0 && slotCount > 0;
+  // Buying raffle slots needs the shopper to tick the raffle rules (refund if
+  // the slots aren't filled, more slots on demand). Reset when slots go to 0.
+  const [raffleRulesOk, setRaffleRulesOk] = useState(false);
+  useEffect(() => {
+    if (slotCount === 0) setRaffleRulesOk(false);
+  }, [slotCount]);
+  const raffleRulesMissing = slotCount > 0 && !raffleRulesOk;
+  const slotsTotal = raffle ? slotCount * raffle.slotPrice : 0;
   // Pay-after-close group buy (brand.gbPaymentMode): a round cart is placed
   // without paying — no payment step, no proof — and settled after the round
   // closes. The server re-decides at placement (orders.ts stampGroupBuyInvoice);
@@ -334,7 +355,8 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
     .join(",")}`;
   const [feeWaiver, setFeeWaiver] = useState<{ key: string; waived: boolean } | null>(null);
   const feeWaived = feeWaiver?.key === waiverKey && feeWaiver.waived;
-  const adminFee = feeWaived ? null : configuredFee;
+  // A slots-only order carries no admin fee (the server clears it too).
+  const adminFee = feeWaived || slotOnly ? null : configuredFee;
   // Still waiting on the server's answer for THIS contact + cart: the fee line
   // reads "Checking…" and placing waits, so a returning member never sees (or
   // pays against) a ₱250 that is about to drop to ₱0.
@@ -365,7 +387,8 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
       ),
     [couriers, shippingLocations],
   );
-  const shippingEnabled = shipCouriers.length > 0;
+  // Nothing to ship on a slots-only order.
+  const shippingEnabled = shipCouriers.length > 0 && !slotOnly;
   // The active locations belonging to the selected courier.
   const courierLocations = useMemo(
     () => shippingLocations.filter((l) => l.active && l.courierId === courierId),
@@ -418,7 +441,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   // Pay-after-close charges the round's flat fee instead of the courier's (the
   // server waives it on a signed-in shopper's add-on order).
   const flatShipping = payLater ? brand.gbPayLaterShippingFee : undefined;
-  const shippingFee = flatShipping ?? effectiveShippingFee(shippingBaseFee, cartHasFreeShipping);
+  const shippingFee = slotOnly ? 0 : (flatShipping ?? effectiveShippingFee(shippingBaseFee, cartHasFreeShipping));
   const shippingWaived = flatShipping === undefined && cartHasFreeShipping && shippingBaseFee > 0;
   // Shipping is required to proceed only when the store actually offers it. A COD
   // courier just needs to be picked; a location-based one also needs a location.
@@ -456,7 +479,8 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
         paymentMethods,
         selectedMethodName,
         paymentFeeBase({
-          subtotal,
+          // The server charges QR PH on the slot line too.
+          subtotal: subtotal + slotsTotal,
           discount: discountAmount,
           shipping: shippingFee,
           adminFee: adminFee?.amount ?? 0,
@@ -486,7 +510,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   // store could in theory configure a fee larger than the cart.
   const total = Math.max(
     0,
-    subtotal - discountAmount + (adminFee?.amount ?? 0) + shippingFee + (paymentFee?.amount ?? 0),
+    subtotal + slotsTotal - discountAmount + (adminFee?.amount ?? 0) + shippingFee + (paymentFee?.amount ?? 0),
   );
 
   // Smart Cart & Checkout rules (branding.config.checkoutRules) — the cart
@@ -562,7 +586,8 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
   // placeStorefrontOrderAction re-checks it, so this is the friendly stop, not
   // the gate.
   const storeClosed = isStoreClosed(brand.storeStatus);
-  const blocked = storeClosed || violations.some((v) => v.blocking);
+  // Product rules don't apply to a slots-only cart (the server skips them too).
+  const blocked = storeClosed || raffleRulesMissing || (!slotOnly && violations.some((v) => v.blocking));
 
   // The store collects payment up-front only when it has methods configured;
   // otherwise checkout hands off to a channel straight from the details step.
@@ -597,6 +622,17 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
       clearTimeout(timer);
     };
   }, [open, feeOncePerRound, configuredFee, waiverKey, customer.email, customer.phone, lines]);
+
+  // The "Get the app" bar (outside the storefront tree) would cover the
+  // checkout button: it steps aside while the drawer is open (raffle.css rule).
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    root.dataset.sfOverlay = "cart";
+    return () => {
+      delete root.dataset.sfOverlay;
+    };
+  }, [open]);
 
   // Reset to the cart step whenever the drawer is (re)opened. A fresh open is a
   // new logical order, so clear the idempotency key and the in-flight lock.
@@ -725,7 +761,9 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
     }
   }, [appliedPromo, subtotal, currency, campaignWin]);
 
-  const missing = fields.filter((f) => f.required && !(customer[f.key] ?? "").trim());
+  // A slots-only order ships nothing, so the address fields are hidden and optional.
+  const visibleFields = slotOnly ? fields.filter((f) => !ADDRESS_FIELD_KEYS.has(f.key)) : fields;
+  const missing = visibleFields.filter((f) => f.required && !(customer[f.key] ?? "").trim());
   const detailsValid = missing.length === 0;
   const showDetailsCard = hasSavedDetails && detailsValid && !editingDetails;
   const savedAddress = [customer.address, customer.barangay, customer.city, customer.province, customer.postal]
@@ -858,7 +896,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
       // Trimmed here only so a whitespace-only box doesn't render an empty note
       // card on the confirmation screen; the server re-normalizes it regardless.
       customerNote: customerNote.trim(),
-      items: lines.map((l) => ({
+      items: lines.map((l): OrderItem => ({
         // The underlying catalog row id (a variation line carries a composite id),
         // so the server matches stock + checkout rules to the real product.
         productId: baseProductId(l.product),
@@ -870,7 +908,13 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
         qty: l.qty,
         price: unitPrice(l.product, l.qty, groupBuyScope, wholesaleScope),
         ...(l.product.variantName ? { variation: l.product.variantName } : {}),
-      })),
+      })).concat(
+        // Bought raffle slots: one line, flagged. The server drops it and adds
+        // its own at the configured price (orders.ts stampRaffle).
+        raffle && slotCount > 0
+          ? [{ name: RAFFLE_SLOT_NAME, qty: slotCount, price: raffle.slotPrice, raffleSlot: true as const }]
+          : [],
+      ),
       // Echo the fee this checkout DISPLAYED (zero when none was shown). The
       // server never charges this value — it re-stamps the fee from config —
       // but the admin-fee validation rule compares the two and rejects the
@@ -1056,8 +1100,22 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
         )}
 
         <div className="sf-cart__body">
-          {lines.length === 0 ? (
-            <p className="sf-cart__empty">Your cart is empty.</p>
+          {lines.length === 0 && !slotOnly ? (
+            <>
+              <p className="sf-cart__empty">Your cart is empty.</p>
+              {canBuySlots && raffle && (
+                <RaffleCartPanel
+                  raffle={raffle}
+                  currency={currency}
+                  productSubtotal={0}
+                  slots={slotCount}
+                  canBuySlots
+                  onSlots={store.setRaffleSlots}
+                  rulesAccepted={raffleRulesOk}
+                  onRulesAccepted={setRaffleRulesOk}
+                />
+              )}
+            </>
           ) : step === "cart" ? (
             <>
             {rules.cartWarning && <p className="sf-cart__notice">{rules.cartWarning}</p>}
@@ -1072,6 +1130,18 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
               rungs={voucherRungs}
               freeShipping={freeShipNudge}
             />
+            {raffle && (
+              <RaffleCartPanel
+                raffle={raffle}
+                currency={currency}
+                productSubtotal={subtotal}
+                slots={slotCount}
+                canBuySlots={canBuySlots}
+                onSlots={store.setRaffleSlots}
+                rulesAccepted={raffleRulesOk}
+                onRulesAccepted={setRaffleRulesOk}
+              />
+            )}
             <ul className="sf-cart__lines">
               {lines.map((l) => {
                 const cur = l.product.currency || currency;
@@ -1185,7 +1255,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
               ) : (
               <>
               <div className="sf-cart__fields">
-                {fields.map((f) => (
+                {visibleFields.map((f) => (
                   <label key={f.key} className="sf-cart__field">
                     <span>
                       {f.label}
@@ -1533,7 +1603,7 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
           )}
         </div>
 
-        {lines.length > 0 && (
+        {(lines.length > 0 || slotOnly) && (
           <footer className="sf-cart__foot">
             {/* The courier's own booking form (a Lalamove link, say). Shown only
                 while that courier is selected, and only once the customer has
@@ -1581,19 +1651,31 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
             )}
             <div className="sf-cart__totals">
               {(adminFee ||
+                slotsTotal > 0 ||
                 feeWaived ||
                 paymentFee ||
                 shippingFee > 0 ||
                 shippingWaived ||
                 discountAmount > 0) && (
                 <>
-                  <div className="sf-cart__total sf-cart__total--sub">
-                    <span>Subtotal</span>
-                    <span>
-                      {currency}
-                      {subtotal.toLocaleString()}
-                    </span>
-                  </div>
+                  {!slotOnly && (
+                    <div className="sf-cart__total sf-cart__total--sub">
+                      <span>Subtotal</span>
+                      <span>
+                        {currency}
+                        {subtotal.toLocaleString()}
+                      </span>
+                    </div>
+                  )}
+                  {slotsTotal > 0 && (
+                    <div className="sf-cart__total sf-cart__total--sub">
+                      <span>Raffle slots × {slotCount}</span>
+                      <span>
+                        {currency}
+                        {slotsTotal.toLocaleString()}
+                      </span>
+                    </div>
+                  )}
                   {discountAmount > 0 && (
                     <div className="sf-cart__total sf-cart__total--sub sf-cart__total--discount">
                       <span>Discount{activePromo ? ` · ${activePromo.code}` : ""}</span>
@@ -1693,6 +1775,11 @@ export function CartCheckout({ open, onClose }: { open: boolean; onClose: () => 
                   </div>
                 )}
                 <CheckoutNudge text={buttons.cartNudge} />
+                {raffleRulesMissing && !storeClosed && (
+                  <p className="sf-raffle-cart__hint" role="status">
+                    Tick the raffle rules above to continue.
+                  </p>
+                )}
                 <button
                   className="btn btn-primary sf-cart__cta"
                   disabled={blocked}

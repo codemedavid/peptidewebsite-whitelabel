@@ -201,6 +201,9 @@ export type ShopCatalog = {
   /** The Sale Campaign, or null when none can run (no grant, switched off).
    *  Older servers omit it. */
   saleCampaign?: ShopSaleCampaign | null;
+  /** The raffle promo, or null when none is switched on. Ships the WINDOW: the
+   *  phone's clock decides whether it is live. Older servers omit it. */
+  raffle?: ShopRaffle | null;
   /** Category sections, or null when the store uses the filter-chip catalog.
    *  Older servers omit it. */
   sections?: ShopCatalogSection[] | null;
@@ -322,6 +325,9 @@ export type ShopShippingAddress = {
 export type ShopQuoteRequest = {
   store?: string;
   lines: ShopCartLine[];
+  /** Raffle slots to buy (ShopCatalog.raffle). With no `lines`, a slots-only
+   *  order: no courier, no address. Older builds omit it. */
+  raffleSlots?: number;
   /** A ShopCourier id. */
   courier?: string;
   shipping?: { locationId?: string };
@@ -386,6 +392,34 @@ export type ShopFreeShippingProgress = {
   fraction: number;
 };
 
+/** Raffle promo (src/lib/storefront/raffle.ts RafflePromo, same fields). */
+export type ShopRaffle = {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  /** `image` = main photo (the bubble); `images` = extra photos that follow
+   *  it in the sheet's carousel (absent on older servers). */
+  prizes: { id: string; name: string; image?: string; images?: string[] }[];
+  /** Spend per earned ticket; 0 = spending earns nothing. */
+  ticketEvery: number;
+  slotPrice: number;
+  /** "standalone" = a slot can be bought with no products and no shipping. */
+  slotSales: "off" | "with_order" | "standalone";
+  mechanics: string;
+  permitNo: string;
+  showBubble: boolean;
+  /** Total entries (free + bought) the raffle holds; 0 = no limit. Absent on
+   *  servers older than the slot cap. */
+  totalSlots?: number;
+  /** Slots still open when the catalog was read (live count, never cached),
+   *  or null with no limit. Placement re-checks it. */
+  slotsLeft?: number | null;
+  /** The rules a shopper must tick before buying slots, already resolved
+   *  (owner's lines or the defaults: refund if not filled, more on demand). */
+  rulesList?: string[];
+};
+
 export type ShopQuote = {
   items: ShopOrderItem[];
   subtotal: number;
@@ -409,6 +443,9 @@ export type ShopQuote = {
   /** True = `discount` is the best ladder voucher, applied without typing.
    *  The app must then send `discount.code` as the order's promoCode. */
   autoApplied?: boolean;
+  /** Raffle tickets this order would carry (earned from spend + bought
+   *  slots). Older servers omit it; null = none. */
+  raffle?: { earned: number; bought: number } | null;
 };
 
 /** POST /shop/orders (customer session). Retrying with the same `id` returns
@@ -417,6 +454,8 @@ export type PlaceShopOrderRequest = {
   /** Client idempotency key — one per logical checkout, reused on retry. */
   id: string;
   lines: ShopCartLine[];
+  /** Raffle slots to buy; same rules as ShopQuoteRequest.raffleSlots. */
+  raffleSlots?: number;
   /** Blank fields default to the signed-in account's details. */
   customer?: { name?: string; email?: string; phone?: string };
   shipping: ShopShippingAddress;

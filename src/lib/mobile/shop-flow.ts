@@ -8,6 +8,7 @@ import { FEATURES } from "@/lib/features/catalog";
 import { autoVoucherCode, shopPromoContext, shopQuotePromo, type ShopPromoContext } from "./shop-promo";
 import type { ApiErrorCode } from "./contract";
 import type { OrderItem } from "@/storefront/types";
+import { RAFFLE_SLOT_NAME, clampSlots } from "@/lib/storefront/raffle";
 import type { ShopOrder, ShopQuote } from "./shop-contract";
 import { readCheckoutConfig } from "./shop-checkout";
 import { asShopper, type ShopStore } from "./shop";
@@ -42,17 +43,29 @@ async function checkoutFor(tenantId: string) {
   return readCheckoutConfig((branding?.config ?? {}) as Row, false);
 }
 
-async function itemsFor(store: ShopStore, rawLines: unknown) {
+/** Raffle slots ride as one flagged line; placement drops it and re-adds its
+ *  own at the configured price (orders.ts stampRaffle), so price 0 is fine.
+ *  Only app builds that know the raffle send `raffleSlots`. */
+const raffleSlotItem = (qty: number): OrderItem => ({ name: RAFFLE_SLOT_NAME, qty, price: 0, raffleSlot: true });
+
+async function itemsFor(store: ShopStore, rawLines: unknown, rawSlots: unknown) {
+  const slots = clampSlots(rawSlots);
+  const noLines = !Array.isArray(rawLines) || rawLines.length === 0;
+  // A raffle-slots-only cart: no products to build (placement decides whether
+  // the store sells slots on their own).
+  if (noLines && slots > 0) return { ok: true as const, items: [raffleSlotItem(slots)], slotOnly: true };
   const lines = parseLines(rawLines);
   if (!lines.ok) return lines;
-  return buildOrderItems(store.tenantId, lines.lines);
+  const built = await buildOrderItems(store.tenantId, lines.lines);
+  if (!built.ok) return built;
+  return { ok: true as const, items: slots > 0 ? [...built.items, raffleSlotItem(slots)] : built.items, slotOnly: false };
 }
 
 export async function quoteShopOrder(store: ShopStore, body: Row): Promise<FlowResult<ShopQuote>> {
-  const items = await itemsFor(store, body.lines);
+  const items = await itemsFor(store, body.lines, body.raffleSlots);
   if (!items.ok) return invalid(items.message);
   const checkout = await checkoutFor(store.tenantId);
-  const shipping = resolveShipping(checkout, body.courier, obj(body.shipping).locationId, false);
+  const shipping = resolveShipping(checkout, items.slotOnly ? "" : body.courier, items.slotOnly ? "" : obj(body.shipping).locationId, false);
   if ("ok" in shipping) return invalid(shipping.message);
 
   // An unknown method is just "no QR PH fee" for a quote; placement refuses it.
@@ -169,8 +182,10 @@ function contactFor(store: ShopStore, raw: unknown): Contact {
 }
 
 /** What the website's checkout form requires before its button enables. */
-function checkoutError(contact: Contact, address: Row): string | null {
+function checkoutError(contact: Contact, address: Row, slotOnly: boolean): string | null {
   if (!contact.name) return "Please enter your name.";
+  // A raffle-slots-only order ships nothing.
+  if (slotOnly) return null;
   if (!text(address.address) || !text(address.city)) return "Please enter your delivery address.";
   return null;
 }
@@ -178,12 +193,14 @@ function checkoutError(contact: Contact, address: Row): string | null {
 export async function placeShopOrder(store: ShopStore, body: Row): Promise<FlowResult<ShopOrder>> {
   const id = text(body.id, 64);
   if (!id) return invalid("Missing order id.");
-  const items = await itemsFor(store, body.lines);
+  const items = await itemsFor(store, body.lines, body.raffleSlots);
   if (!items.ok) return invalid(items.message);
 
   const checkout = await checkoutFor(store.tenantId);
   const address = obj(body.shipping);
-  const shipping = resolveShipping(checkout, body.courier, address.locationId, true);
+  const shipping = items.slotOnly
+    ? resolveShipping(checkout, "", "", false)
+    : resolveShipping(checkout, body.courier, address.locationId, true);
   if ("ok" in shipping) return invalid(shipping.message);
   // A pay-after-close group-buy cart is paid on the invoice sent at close:
   // no method, no proof now (the action stamps it unpaid either way).
@@ -196,7 +213,7 @@ export async function placeShopOrder(store: ShopStore, body: Row): Promise<FlowR
     return invalid("Please upload your proof of payment.");
   }
   const contact = contactFor(store, body.customer);
-  const formError = checkoutError(contact, address);
+  const formError = checkoutError(contact, address, items.slotOnly);
   if (formError) return invalid(formError);
 
   const draft = buildOrderDraft({

@@ -15,7 +15,9 @@ import { makeVariationEntry, unitPrice } from "@/storefront/checkout";
 import { SEED_CATEGORIES } from "@/storefront/data";
 import type { Brand, Category, Product } from "@/storefront/types";
 import { buildShopGroupBuy } from "./group-buy-share";
-import type { ShopCatalog, ShopCategory, ShopProduct, ShopVariation } from "./shop-contract";
+import type { ShopCatalog, ShopCategory, ShopProduct, ShopRaffle, ShopVariation } from "./shop-contract";
+import { raffleRules, raffleSlotsLeft, type RafflePromo } from "@/lib/storefront/raffle";
+import { countRaffleEntriesTaken } from "@/lib/storefront/raffle-server";
 import { readCheckoutConfig } from "./shop-checkout";
 import { getTenantContext } from "@/lib/tenant/context";
 import type { ShopStore } from "./shop";
@@ -132,6 +134,20 @@ function shopViewer(store: ShopStore): GroupBuyViewer {
   return store.customer ? { kind: "customer", customerId: store.customer.customer.id } : { kind: "anonymous" };
 }
 
+/** The raffle as the app needs it: resolved rules + a live slots-left count. */
+async function toShopRaffle(tenantId: string, raffle: RafflePromo): Promise<ShopRaffle> {
+  let slotsLeft: number | null = null;
+  if (raffle.totalSlots > 0) {
+    try {
+      slotsLeft = raffleSlotsLeft(raffle, await countRaffleEntriesTaken(tenantId, raffle.id));
+    } catch (e) {
+      // The count is a display nicety; placement enforces the cap anyway.
+      console.error("[shop-catalog] raffle slots count failed", e);
+    }
+  }
+  return { ...raffle, slotsLeft, rulesList: raffleRules(raffle) };
+}
+
 export async function loadShopCatalog(
   store: ShopStore,
   /** Override for the store team's own preview (admin/storefront) only. */
@@ -182,6 +198,8 @@ export async function loadShopCatalog(
     // The countdown bar's window (never a "live" flag — the phone's clock decides).
     // Product prices above already reflect the campaign as of this read.
     saleCampaign: toShopSaleCampaign(brand.saleCampaign, brand.saleCampaignEntitled === true),
+    // Projected by storefront-brand only when granted + switched on.
+    raffle: brand.raffle ? await toShopRaffle(store.tenantId, brand.raffle) : null,
     // The website's category-sections catalog, built by its own section rules
     // from the same arranged products the storefront grid renders.
     sections:

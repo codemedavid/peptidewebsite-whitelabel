@@ -399,7 +399,7 @@ function OnHandRow({
         : ""
       : line.compareAtLabel;
   return (
-    <li className="sf-twh__row">
+    <li className={line.inStock ? "sf-twh__row" : "sf-twh__row sf-twh__row--soldout"}>
       <span className="sf-twh__avatar font-display" aria-hidden>
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element

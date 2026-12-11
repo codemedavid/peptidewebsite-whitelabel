@@ -173,6 +173,8 @@ import { toTrackedOrder, type TrackedOrder } from "@/lib/orders/tracked-order";
 import { getSignedInCustomer } from "@/lib/auth/customer-session";
 import { claimRewardInTx, resolveRewardCode, type RewardHold } from "@/lib/storefront/referrals.server";
 import { settleReferrals } from "@/lib/storefront/referrals-ledger.server";
+import { normalizeRafflePromo, raffleForOrder, splitRaffleLines } from "@/lib/storefront/raffle";
+import { countRaffleEntriesTaken } from "@/lib/storefront/raffle-server";
 import { paidRoundCheckoutGate } from "@/lib/storefront/gb-access.server";
 import { currentAppShopperScope } from "@/lib/auth/app-shopper-scope";
 import { stockMoveDb, applyOrderStockMove } from "@/lib/orders/stock-move-tx";
@@ -195,6 +197,8 @@ export type OrderQuote = {
   /** Set when this is a pay-after-close group-buy order (no payment now; an
    *  `addOn` joins the customer's earlier order in the round, no second fee). */
   invoice: GroupBuyInvoiceStamp | null;
+  /** Raffle tickets this order would carry (lib/storefront/raffle). */
+  raffle: { earned: number; bought: number } | null;
 };
 export type GroupBuyInvoiceStamp = { addOn: boolean; roundName: string };
 export type QuoteResult = { ok: true; quote: OrderQuote } | { error: string };
@@ -842,6 +846,8 @@ function orderToDbCreate(tenantId: string, p: Order) {
     ...(p.paymentFee ? { paymentFee: p.paymentFee as unknown as Prisma.InputJsonValue } : {}),
     // NULL when no code was applied — omit rather than store {}.
     ...(p.discount ? { discount: p.discount as unknown as Prisma.InputJsonValue } : {}),
+    // NULL when the order carries no raffle tickets.
+    ...(p.raffle ? { raffle: p.raffle as unknown as Prisma.InputJsonValue } : {}),
     groupBuyId: p.groupBuyId ?? null,
     groupBuyName: p.groupBuyName ?? null,
     // Server-stamped (resellerOrderType); "retail" for every ordinary order.
@@ -972,6 +978,69 @@ type LiveOrderCheck =
     }
   | { error: string };
 
+/**
+ * Raffle promo (lib/storefront/raffle): stamp the order's tickets and append
+ * the server-priced slot line. `p.items` must already be the RE-PRICED product
+ * lines (slot lines split off) so the earned tickets measure product spend
+ * only. Runs after the discount stamp (slots are never discounted and never
+ * count toward a code's minimum) and before the QR PH fee (charged on slots
+ * too). International orders take no part: the raffle is priced in pesos.
+ */
+async function stampRaffle(
+  tenantId: string,
+  config: Record<string, unknown>,
+  p: Order,
+  slotsAsked: number,
+  market: Market | null,
+): Promise<string | null> {
+  const entitled = market !== "international" && (await hasFeature(tenantId, FEATURES.STORE_RAFFLE));
+  const promo = normalizeRafflePromo(config.raffle);
+  // Only a capped raffle pays for the count. Two orders racing for the very
+  // last slots can both pass; the owner sees it in Raffle → Entries.
+  const taken = entitled && promo.totalSlots > 0 ? await countRaffleEntriesTaken(tenantId, promo.id) : 0;
+  const res = raffleForOrder(promo, entitled, itemsSubtotal(p.items), slotsAsked, Date.now(), taken);
+  if ("error" in res) return res.error;
+  if (res.slotLine) p.items = [...p.items, res.slotLine];
+  p.raffle = res.stamp ?? undefined;
+  return null;
+}
+
+/**
+ * A raffle-slot-only order: no products, so nothing to ship, price, stock or
+ * group-buy. Only a store selling slots on their own ("standalone") takes it.
+ * Every product-side fee and code is cleared; the QR PH fee still applies.
+ */
+async function validateSlotOnlyOrder(
+  tenantId: string,
+  config: Record<string, unknown>,
+  p: Order,
+  slots: number,
+  market: Market | null,
+  clientPaymentFee: unknown,
+): Promise<LiveOrderCheck> {
+  const raffleError = await stampRaffle(tenantId, config, p, slots, market);
+  if (raffleError) return { error: raffleError };
+  if (!p.raffle) return { error: "Your cart is empty." };
+  const { locationId: _location, ...shipping } = p.shipping;
+  void _location;
+  p.shipping = { ...shipping, fee: 0 };
+  p.courier = "";
+  p.adminFee = undefined;
+  p.discount = undefined;
+  p.groupBuyId = null;
+  p.groupBuyName = null;
+  p.orderType = "retail";
+  const paymentFeeError = stampPaymentFee(
+    config,
+    p,
+    await hasFeature(tenantId, FEATURES.STORE_QRPH_FEE),
+    clientPaymentFee,
+  );
+  if (paymentFeeError) return { error: paymentFeeError };
+  const slug = (await getTenantSlug()) ?? tenantId;
+  return { ok: true, config, slug, invoice: null, gbScope: null, rewardHold: null };
+}
+
 async function validateLiveOrder(
   tenantId: string,
   p: Order,
@@ -1009,6 +1078,15 @@ async function validateLiveOrder(
   // cannot disagree about whether the shop was open.
   if (isStoreClosed(config.storeStatus)) {
     return { error: STORE_CLOSED_BLOCK_MESSAGE };
+  }
+
+  // Raffle slots are virtual lines with no catalog product: split them off
+  // before any product rule sees the cart, and re-add the server-priced line
+  // after the discount (stampRaffle). A slots-only cart takes its own path.
+  const raffleAsk = splitRaffleLines(p.items);
+  p.items = raffleAsk.products;
+  if (p.items.length === 0) {
+    return validateSlotOnlyOrder(tenantId, config, p, raffleAsk.slots, market, clientPaymentFee);
   }
 
   // Load the live catalog FIRST (full rows — the stock guard, Smart Checkout
@@ -1147,18 +1225,6 @@ async function validateLiveOrder(
     const discountError = stampDiscount(config, p, promo.campaignWindow);
     if (discountError) return { error: discountError };
   }
-  // QR PH processing fee — re-derived from the tenant's tagged payment method,
-  // after the fees/discount above because it is charged on their sum. Same
-  // entitlement gate the storefront used to decide whether to SHOW the line,
-  // re-checked here so a stale or hand-rolled request can't skip the charge.
-  const paymentFeeError = stampPaymentFee(
-    config,
-    p,
-    await hasFeature(tenantId, FEATURES.STORE_QRPH_FEE),
-    clientPaymentFee,
-  );
-  if (paymentFeeError) return { error: paymentFeeError };
-
   // Inventory guard: reject the order outright when any line asks for more
   // than the product has in stock, so the admin never has to confirm an
   // order the inventory can't cover. Live-round group-buy lines are
@@ -1210,6 +1276,23 @@ async function validateLiveOrder(
   // the insert with the round row locked (createStorefrontOrder).
   const bunuanError = await bunuanPrecheck(tenantId, p, gbScope);
   if (bunuanError) return { error: bunuanError };
+
+  // Raffle tickets + bought slots, LAST: every product rule above has run on
+  // product lines only, and the slot line joins before the QR PH fee (charged
+  // on slots too). After the discount: see stampRaffle.
+  const raffleError = await stampRaffle(tenantId, config, p, raffleAsk.slots, market);
+  if (raffleError) return { error: raffleError };
+  // QR PH processing fee — re-derived from the tenant's tagged payment method,
+  // after the fees/discount above because it is charged on their sum. Same
+  // entitlement gate the storefront used to decide whether to SHOW the line,
+  // re-checked here so a stale or hand-rolled request can't skip the charge.
+  const paymentFeeError = stampPaymentFee(
+    config,
+    p,
+    await hasFeature(tenantId, FEATURES.STORE_QRPH_FEE),
+    clientPaymentFee,
+  );
+  if (paymentFeeError) return { error: paymentFeeError };
 
   return { ok: true, config, slug, invoice, gbScope, rewardHold };
 }
@@ -1504,6 +1587,7 @@ export async function quoteStorefrontOrderAction(input: unknown): Promise<QuoteR
         discount: p.discount ?? null,
         total: totals.total,
         invoice: checked.invoice,
+        raffle: p.raffle ? { earned: p.raffle.earned, bought: p.raffle.bought } : null,
       },
     };
   } catch {

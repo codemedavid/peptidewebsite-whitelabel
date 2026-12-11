@@ -13,6 +13,7 @@ import { Header } from "./components/Header";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { NoticeModal } from "./components/NoticeModal";
 import { AnnouncementPopup } from "./components/AnnouncementPopup";
+import { RafflePrizeBubble } from "./components/RafflePrizeBubble";
 import { isNoticeModalVisible } from "@/lib/storefront/notice-modal";
 import { StorePaused } from "./components/StorePaused";
 import { StoreClosedNotice } from "./components/StoreClosedNotice";
@@ -157,7 +158,7 @@ function Shell({
   initialProtocolKey?: string | null;
   initialVideoKey?: string | null;
 }) {
-  const { brand, products, categories, cart, addToCart, cartCounts, setCartMarket } = useStore();
+  const { brand, products, categories, cart, addToCart, cartCounts, setCartMarket, raffleSlots, setRaffleSlots } = useStore();
   const [category, setCategory] = useState("all");
   // "Explore GB #N" scope toggle — default OFF so the normal view is the full
   // catalog; opting in narrows it to the live round's products (presentation only).
@@ -555,6 +556,22 @@ function Shell({
         products={products}
         blocked={isNoticeModalVisible(brand.noticeModal) && !noticeClosed}
         onRoute={goToRoute}
+      />
+
+      {/* Raffle promo: the round prize bubble + raffle sheet. Its own clock
+          decides whether the raffle is live. "Buy a slot" puts at least one
+          slot in the local cart and opens it. */}
+      <RafflePrizeBubble
+        raffle={brand.raffle}
+        currency={brand.currency || "₱"}
+        accountsEnabled={brand.customerAccountsEnabled === true}
+        hasProducts={cartCounts.local > 0}
+        hidden={activePage === "admin" || activePage === "order-confirmed"}
+        onBuySlot={() => {
+          setRaffleSlots(Math.max(1, raffleSlots));
+          setCartMarket("local");
+          setCartOpen(true);
+        }}
       />
 
       {activePage === "track" && <TrackOrderPage brand={brand} onBack={goHome} />}

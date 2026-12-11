@@ -6,6 +6,7 @@ import { GUEST_BROWSING } from "@/config";
 import { useStoreLink } from "@/store-link/StoreLinkProvider";
 import type { ShopWho } from "./api";
 import { addLine, parseStoredCart, removeLine, serializeCart, setLineQty, type AddResult, type CartLine } from "./lib/cart";
+import { clampSlots, parseStoredSlots } from "./lib/raffle";
 
 /**
  * Who is shopping, where, and their cart.
@@ -36,6 +37,15 @@ type ShopApi = {
   setQty: (key: string, qty: number, max: number) => void;
   remove: (key: string) => void;
   replace: (lines: CartLine[]) => void;
+  /** Raffle slots asked for (ShopCatalog.raffle), saved with the cart. The
+   *  screens send them only while the raffle is live and allows them. */
+  raffleSlots: number;
+  setRaffleSlots: (n: number) => void;
+  /** The shopper ticked the raffle rules (needed to check out with slots).
+   *  In memory only: never saved, and reset whenever the slots go to 0. */
+  raffleRulesAccepted: boolean;
+  setRaffleRulesAccepted: (v: boolean) => void;
+  /** Empties the cart AND its raffle slots (an order was placed). */
   clear: () => void;
   /** Screen paths for this mode (guest screens live under /guest). */
   paths: { home: Href; cart: Href; product: (id: string) => Href; groupBuy: Href };
@@ -72,17 +82,19 @@ function useShopIdentity(): { mode: ShopMode; slug: string | null; scope: string
   return { mode: "off", slug: null, scope: "guest:none" };
 }
 
-type CartState = { slug: string | null; lines: CartLine[] };
+type CartState = { slug: string | null; lines: CartLine[]; slots: number };
 const EMPTY: CartLine[] = [];
 
 export function ShopProvider({ children }: { children: ReactNode }) {
   const { mode, slug, scope } = useShopIdentity();
   // The cart belongs to ONE store: state for another slug reads as not loaded yet.
-  const [cart, setCart] = useState<CartState>({ slug: null, lines: EMPTY });
+  const [cart, setCart] = useState<CartState>({ slug: null, lines: EMPTY, slots: 0 });
   const cartRef = useRef<CartState>(cart);
   const resume = useRef(false);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
   const hydrated = !!slug && cart.slug === slug;
   const lines = hydrated ? cart.lines : EMPTY;
+  const raffleSlots = hydrated ? cart.slots : 0;
 
   // Load the saved cart whenever the store changes.
   useEffect(() => {
@@ -92,7 +104,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       .catch(() => null)
       .then((raw) => {
         if (!alive) return;
-        const next = { slug, lines: parseStoredCart(raw) };
+        const next = { slug, lines: parseStoredCart(raw), slots: parseStoredSlots(raw) };
         cartRef.current = next;
         setCart(next);
       });
@@ -104,15 +116,25 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   /** The current store's lines (never another store's, mid-switch). */
   const current = useCallback(() => (slug && cartRef.current.slug === slug ? cartRef.current.lines : null), [slug]);
 
-  const commit = useCallback(
-    (next: CartLine[]) => {
-      if (!slug || cartRef.current.slug !== slug || next === cartRef.current.lines) return;
-      const state = { slug, lines: next };
+  const save = useCallback(
+    (next: CartLine[], slots: number) => {
+      if (!slug || cartRef.current.slug !== slug) return;
+      if (next === cartRef.current.lines && slots === cartRef.current.slots) return;
+      const state = { slug, lines: next, slots };
       cartRef.current = state;
       setCart(state);
-      void AsyncStorage.setItem(cartKey(slug), serializeCart(next)).catch(() => undefined);
+      void AsyncStorage.setItem(cartKey(slug), serializeCart(next, slots)).catch(() => undefined);
     },
     [slug],
+  );
+  const commit = useCallback((next: CartLine[]) => save(next, cartRef.current.slots), [save]);
+  const setRaffleSlots = useCallback(
+    (n: number) => {
+      const slots = clampSlots(n);
+      if (slots === 0) setRulesAccepted(false);
+      save(cartRef.current.lines, slots);
+    },
+    [save],
   );
 
   const add = useCallback(
@@ -139,7 +161,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     },
     [commit, current],
   );
-  const clear = useCallback(() => commit([]), [commit]);
+  const clear = useCallback(() => {
+    setRulesAccepted(false);
+    save([], 0);
+  }, [save]);
 
   const value = useMemo<ShopApi>(
     () => ({
@@ -153,6 +178,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       setQty,
       remove,
       replace: commit,
+      raffleSlots,
+      setRaffleSlots,
+      raffleRulesAccepted: rulesAccepted && raffleSlots > 0,
+      setRaffleRulesAccepted: setRulesAccepted,
       clear,
       paths: mode === "guest" ? GUEST_PATHS : CUSTOMER_PATHS,
       markResume: () => {
@@ -164,7 +193,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         return r;
       },
     }),
-    [mode, slug, scope, lines, hydrated, add, setQty, remove, commit, clear],
+    [mode, slug, scope, lines, hydrated, add, setQty, remove, commit, raffleSlots, setRaffleSlots, rulesAccepted, clear],
   );
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
@@ -194,6 +223,10 @@ export function ShopPreviewProvider({ slug, scope, children }: { slug: string; s
       setQty: () => undefined,
       remove: () => undefined,
       replace: () => undefined,
+      raffleSlots: 0,
+      setRaffleSlots: () => undefined,
+      raffleRulesAccepted: false,
+      setRaffleRulesAccepted: () => undefined,
       clear: () => undefined,
       paths: PREVIEW_PATHS,
       markResume: () => undefined,

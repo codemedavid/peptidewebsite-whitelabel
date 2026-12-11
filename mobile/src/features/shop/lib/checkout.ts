@@ -99,10 +99,19 @@ export function isPayLater(
   return lines.every((l) => groupBuy.productIds.includes(l.productId));
 }
 
-/** The first thing still missing, in form order; null = ready to place. */
-export function checkoutError(form: CheckoutForm, checkout: ShopCheckoutConfig, payLater = false): string | null {
+/** A raffle-slots-only cart: no products, so nothing to ship. */
+export function isSlotOnly(lines: readonly ShopCartLine[], raffleSlots: number): boolean {
+  return lines.length === 0 && raffleSlots > 0;
+}
+
+/**
+ * The first thing still missing, in form order; null = ready to place.
+ * `slotOnly` = a raffle-slots-only order: no courier, no address.
+ */
+export function checkoutError(form: CheckoutForm, checkout: ShopCheckoutConfig, payLater = false, slotOnly = false): string | null {
   if (!form.name.trim()) return "Please enter your name.";
   if (form.email.trim() && !EMAIL.test(form.email.trim())) return "Please check your email address.";
+  if (slotOnly) return paymentError(form, checkout);
   if (checkout.couriers.length > 0) {
     const courier = courierById(checkout, form.courierId);
     if (!courier) return "Please choose a courier.";
@@ -112,6 +121,10 @@ export function checkoutError(form: CheckoutForm, checkout: ShopCheckoutConfig, 
   }
   if (!form.address.trim() || !form.city.trim()) return "Please enter your delivery address.";
   if (payLater) return null;
+  return paymentError(form, checkout);
+}
+
+function paymentError(form: CheckoutForm, checkout: ShopCheckoutConfig): string | null {
   if (checkout.paymentMethods.length > 0 && !checkout.paymentMethods.some((m) => m.id === form.paymentMethodId)) {
     return "Please choose a payment method.";
   }
@@ -119,14 +132,19 @@ export function checkoutError(form: CheckoutForm, checkout: ShopCheckoutConfig, 
   return null;
 }
 
-/** POST /shop/quote body. `store` only for a signed-out shopper. */
-export function quoteRequest(lines: ShopCartLine[], form: Partial<CheckoutForm> | null, store?: string): ShopQuoteRequest {
+/**
+ * POST /shop/quote body. `store` only for a signed-out shopper. `raffleSlots`
+ * only when > 0; a slots-only cart sends no courier or shipping area.
+ */
+export function quoteRequest(lines: ShopCartLine[], form: Partial<CheckoutForm> | null, store?: string, raffleSlots = 0): ShopQuoteRequest {
   // This build sends the auto-applied voucher back at placement (orderRequest).
   const req: ShopQuoteRequest = { lines, autoVoucher: true };
   if (store) req.store = store;
+  if (raffleSlots > 0) req.raffleSlots = raffleSlots;
   if (!form) return req;
-  if (form.courierId) req.courier = form.courierId;
-  if (form.locationId) req.shipping = { locationId: form.locationId };
+  const ships = !isSlotOnly(lines, raffleSlots);
+  if (ships && form.courierId) req.courier = form.courierId;
+  if (ships && form.locationId) req.shipping = { locationId: form.locationId };
   if (form.paymentMethodId) req.paymentMethod = form.paymentMethodId;
   if (form.promoCode?.trim()) req.promoCode = form.promoCode.trim();
   return req;
@@ -140,21 +158,27 @@ export function orderRequest(
   checkout: ShopCheckoutConfig,
   quote: ShopQuote,
   payLater = false,
+  raffleSlots = 0,
 ): PlaceShopOrderRequest {
-  const courier = courierById(checkout, form.courierId);
+  // A raffle-slots-only order ships nothing: no courier, a blank address.
+  const slotOnly = isSlotOnly(lines, raffleSlots);
+  const courier = slotOnly ? null : courierById(checkout, form.courierId);
   const trimmedNote = form.customerNote.trim();
   return {
     id,
     lines,
+    ...(raffleSlots > 0 ? { raffleSlots } : {}),
     customer: { name: form.name.trim(), email: form.email.trim(), phone: form.phone.trim() },
-    shipping: {
-      address: form.address.trim(),
-      barangay: form.barangay.trim(),
-      city: form.city.trim(),
-      province: form.province.trim(),
-      postal: form.postal.trim(),
-      ...(courier?.needsLocation && form.locationId ? { locationId: form.locationId } : {}),
-    },
+    shipping: slotOnly
+      ? { address: "", barangay: "", city: "", province: "", postal: "" }
+      : {
+          address: form.address.trim(),
+          barangay: form.barangay.trim(),
+          city: form.city.trim(),
+          province: form.province.trim(),
+          postal: form.postal.trim(),
+          ...(courier?.needsLocation && form.locationId ? { locationId: form.locationId } : {}),
+        },
     courier: courier?.id ?? "",
     paymentMethod: !payLater && checkout.paymentMethods.length > 0 ? form.paymentMethodId : "",
     ...(!payLater && form.proofUrl ? { paymentProof: form.proofUrl } : {}),

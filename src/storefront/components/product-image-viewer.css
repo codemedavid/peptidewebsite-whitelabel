@@ -1,0 +1,139 @@
+/* Full-screen product photo viewer (ProductImageViewer). Sits above the
+   product detail popup (z-index 1200) and shows the whole photo, uncropped. */
+.sf-root .sf-pview {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 8, 12, 0.94);
+  animation: sf-pview-in 180ms ease-out;
+}
+.sf-root .sf-pview__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+  color: #fff;
+}
+.sf-root .sf-pview__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.sf-root .sf-pview__back:hover { background: rgba(255, 255, 255, 0.24); }
+.sf-root .sf-pview__back:focus-visible,
+.sf-root .sf-pview__arrow:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.sf-root .sf-pview__count {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.sf-root .sf-pview__track {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.sf-root .sf-pview__track::-webkit-scrollbar { display: none; }
+.sf-root .sf-pview__slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px max(16px, env(safe-area-inset-bottom));
+}
+.sf-root .sf-pview__slide img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+}
+.sf-root .sf-pview__arrow {
+  position: absolute;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin-top: -24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: pointer;
+  transition: background 150ms ease, opacity 150ms ease;
+}
+.sf-root .sf-pview__arrow:hover:not(:disabled) { background: rgba(255, 255, 255, 0.28); }
+.sf-root .sf-pview__arrow:disabled { opacity: 0.3; cursor: default; }
+.sf-root .sf-pview__arrow--prev { left: 16px; }
+.sf-root .sf-pview__arrow--next { right: 16px; }
+/* Phones swipe; the side arrows would sit on top of the photo. */
+@media (max-width: 640px) {
+  .sf-root .sf-pview__arrow { display: none; }
+}
+
+/* The tappable photo in the detail popup: a zoom cursor and a small hint. */
+.sf-root .sf-detail__zoom {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.sf-root .sf-detail__zoom img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sf-root .sf-detail__zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.sf-root .sf-detail__zoom:focus-visible {
+  outline: 2px solid var(--brand-accent, #000);
+  outline-offset: -2px;
+}
+
+@keyframes sf-pview-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sf-root .sf-pview { animation: none; }
+}

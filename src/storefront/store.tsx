@@ -46,6 +46,7 @@ import {
   saveProtocolsAction,
   saveShippingLocationsAction,
 } from "@/actions/storefront-admin";
+import { clampSlots } from "@/lib/storefront/raffle";
 import { addToCartViolation } from "@/lib/storefront/checkout-rules";
 import { brandStyleVars } from "@/lib/storefront/brand-style";
 import { isOnHandBlocked, GROUP_BUY_GATE_OPEN } from "@/lib/storefront/group-buy";
@@ -154,8 +155,12 @@ export type Store = {
   decrementCart: (productId: string) => void;
   /** Remove every unit of the product (delete the line). */
   removeLine: (productId: string) => void;
-  /** Empty the cart (after a successful checkout hand-off). */
+  /** Empty the cart (after a successful checkout hand-off). Clears raffle slots too. */
   clearCart: () => void;
+  /** Raffle slots the shopper is buying (lib/storefront/raffle). Not cart
+   *  products: checkout sends them as one server-priced "Raffle slot" line. */
+  raffleSlots: number;
+  setRaffleSlots: (n: number) => void;
   /** Dual-currency stores: which market's cart `cart` is, and how many units
    *  each holds. Always "local" (and an empty international cart) elsewhere. */
   cartMarket: Market;
@@ -674,7 +679,14 @@ export function StoreProvider({
     setCart((c) => c.filter((p) => p.id !== productId));
   }, [setCart]);
 
-  const clearCart = useCallback(() => setCart([]), [setCart]);
+  // Raffle slots ride beside the cart, not in it: they have no catalog row, so
+  // no product rule (stock, group buy, checkout rules) ever sees them.
+  const [raffleSlots, setRaffleSlotsState] = useState(0);
+  const setRaffleSlots = useCallback((n: number) => setRaffleSlotsState(clampSlots(n)), []);
+  const clearCart = useCallback(() => {
+    setCart([]);
+    setRaffleSlotsState(0);
+  }, [setCart]);
 
   // Order Ratio Control — auto-add mode. When the owner runs the peptide→bac-water
   // floor in "auto_add", keep the default bac-water line synced to the required
@@ -1029,7 +1041,7 @@ export function StoreProvider({
     faqGroups, setFaqGroups,
     protocols, setProtocols,
     reviews, setReviews,
-    cart, addToCart, setLineQty, decrementCart, removeLine, clearCart,
+    cart, addToCart, setLineQty, decrementCart, removeLine, clearCart, raffleSlots, setRaffleSlots,
     cartMarket, setCartMarket,
     cartCounts: { local: carts.local.length, international: carts.international.length },
     toast, toastMsg,

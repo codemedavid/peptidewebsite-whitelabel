@@ -11,12 +11,13 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { RADIUS, SPACE } from "@/theme/tokens";
 import { EmptyState, OfflineBanner, SkeletonList, useOnline } from "@/ui/feedback";
 import { AppText, Button } from "@/ui/primitives";
-import { useCartRows, useCatalog, usePlaceOrder, useQuote } from "../hooks";
+import { useCartRows, useCartSlots, useCatalog, useLiveRaffle, usePlaceOrder, useQuote } from "../hooks";
 import { buyableLines } from "../lib/cart";
 import {
   checkoutError,
   emptyForm,
   isPayLater,
+  isSlotOnly,
   newAttemptId,
   orderRequest,
   pickCourier,
@@ -26,12 +27,15 @@ import {
   type CheckoutForm,
 } from "../lib/checkout";
 import { money } from "../lib/money";
+import { productSpend } from "../lib/raffle";
 import { useShop } from "../ShopProvider";
 import { ContactSection, DeliverySection, NoteSection, PromoSection } from "./CheckoutSections";
 import { OrderSummary } from "./OrderSummary";
 import { PromoMeter } from "./PromoMeter";
 import { PaymentSection } from "./PaymentSection";
 import { PayLaterSection } from "./PayLaterSection";
+import { RafflePanel } from "./raffle/RafflePanel";
+import { RulesHint } from "./raffle/RaffleRules";
 import { CatalogError, ClosedBanner } from "./ShopStates";
 import { FormSection, Notice } from "./ShopUI";
 
@@ -65,6 +69,10 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
   const shop = useShop();
   const rows = useCartRows(catalog);
   const lines = useMemo(() => buyableLines(rows), [rows]);
+  const raffle = useLiveRaffle(catalog.raffle);
+  const slots = useCartSlots(raffle, lines.length > 0);
+  // Raffle slots with no products: nothing ships (no courier, no address).
+  const slotOnly = isSlotOnly(lines, slots);
   const checkout = catalog.checkout;
   const currency = catalog.store.currency;
   const [draft, setForm] = useState<CheckoutForm>(() => emptyForm(isGuestActor(me.actor) ? { name: "", email: "" } : { name: me.actor.displayName, email: me.actor.email }));
@@ -75,14 +83,14 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
   // One idempotency key for this checkout: every retry of "Place order" reuses it.
   const attemptId = useRef(newAttemptId());
   const place = usePlaceOrder();
-  const quote = useQuote(lines.length > 0 ? quoteRequest(lines, form) : null);
+  const quote = useQuote(lines.length > 0 || slots > 0 ? quoteRequest(lines, form, undefined, slots) : null);
 
   const set = (patch: Partial<CheckoutForm>) => {
     setSubmitError(null);
     setForm((f) => ({ ...f, ...patch }));
   };
 
-  if (lines.length === 0 && !place.isSuccess) {
+  if (lines.length === 0 && slots === 0 && !place.isSuccess) {
     return (
       <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
         <EmptyState icon="bag-outline" title="Nothing to check out" body="Your cart is empty, or its items can't be ordered right now." action={{ label: "Back to cart", onPress: () => router.back() }} />
@@ -92,10 +100,12 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
 
   // Pay-after-close group buy: no payment step, the invoice comes at close.
   const payLater = isPayLater(quote.data, catalog.groupBuy, lines);
-  const formError = checkoutError(form, checkout, payLater);
+  const formError = checkoutError(form, checkout, payLater, slotOnly);
   const quoteError = quote.isError ? quote.error.message : null;
   const promoError = form.promoCode && quoteError ? quoteError : null;
-  const canPlace = catalog.open && online && !formError && !!quote.data && !quote.isStale && !quoteError && !place.isPending;
+  // Buying raffle slots needs the rules ticked first.
+  const needsRules = slots > 0 && !shop.raffleRulesAccepted;
+  const canPlace = !needsRules && catalog.open && online && !formError && !!quote.data && !quote.isStale && !quoteError && !place.isPending;
 
   function submit() {
     if (!quote.data || formError) {
@@ -103,7 +113,7 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
       return;
     }
     setSubmitError(null);
-    place.mutate(orderRequest(attemptId.current, lines, form, checkout, quote.data, payLater), {
+    place.mutate(orderRequest(attemptId.current, lines, form, checkout, quote.data, payLater, slots), {
       onSuccess: ({ order }) => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         shop.clear();
@@ -135,7 +145,7 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
           </View>
         ) : null}
         <ContactSection form={form} set={set} />
-        <DeliverySection form={form} set={set} onCourier={(id) => { setSubmitError(null); setForm((f) => pickCourier(withDefaults(f, checkout), checkout, id)); }} checkout={checkout} currency={currency} />
+        {slotOnly ? null : <DeliverySection form={form} set={set} onCourier={(id) => { setSubmitError(null); setForm((f) => pickCourier(withDefaults(f, checkout), checkout, id)); }} checkout={checkout} currency={currency} />}
         {payLater ? (
           <PayLaterSection
             roundName={quote.data?.invoice?.roundName || catalog.groupBuy?.name || ""}
@@ -163,13 +173,25 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
           <NoteSection label={checkout.customerNoteLabel} value={form.customerNote} onChange={(customerNote) => set({ customerNote })} />
         ) : null}
         <FormSection title="Order summary">
-          <PromoMeter currency={currency} vouchers={quote.data?.vouchers} freeShipping={quote.data?.freeShipping} />
+          {slotOnly ? null : <PromoMeter currency={currency} vouchers={quote.data?.vouchers} freeShipping={quote.data?.freeShipping} />}
+          <RafflePanel
+            raffle={raffle}
+            currency={currency}
+            productSubtotal={quote.data ? productSpend(quote.data.items) : 0}
+            hasProducts={lines.length > 0}
+            slots={slots}
+            onSlots={shop.setRaffleSlots}
+            rulesAccepted={shop.raffleRulesAccepted}
+            onRulesAccepted={shop.setRaffleRulesAccepted}
+            entries={quote.isStale ? null : quote.data?.raffle}
+          />
           {quote.data ? (
             <OrderSummary
               totals={quote.data}
               currency={currency}
               updating={quote.isStale}
-              shippingPending={checkout.couriers.length > 0 && !form.courierId}
+              shippingPending={!slotOnly && checkout.couriers.length > 0 && !form.courierId}
+              noShipping={slotOnly}
               invoice={quote.data.invoice ?? null}
             />
           ) : quoteError ? null : (
@@ -182,6 +204,8 @@ function CheckoutBody({ catalog }: { catalog: ShopCatalog }) {
       <View style={[styles.bar, { paddingBottom: insets.bottom + SPACE.md, backgroundColor: t.colors.surface, borderTopColor: t.colors.border }]}>
         {submitError ? (
           <Notice tone="danger" icon="alert-circle">{submitError}</Notice>
+        ) : needsRules ? (
+          <RulesHint />
         ) : hint ? (
           <View accessibilityLiveRegion="polite"><AppText variant="caption" color="muted">{hint}</AppText></View>
         ) : null}

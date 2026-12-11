@@ -20,6 +20,7 @@ import { GroupBuyBanner } from "./group-buy/GroupBuyBanner";
 import { GroupBuyJoinBanner } from "./group-buy/JoinBanner";
 import { SaleCampaignBar } from "./SaleCampaignBar";
 import { SectionedCatalog } from "./SectionedCatalog";
+import { RaffleBubble } from "./raffle/RaffleBubble";
 import { hasSections } from "../lib/sections";
 import { useGrid } from "@/ui/responsive";
 
@@ -113,6 +114,7 @@ export function ShopHome({ asTab = false, headerRight }: { asTab?: boolean; head
           }
           refreshControl={refresh}
         />
+        <RaffleBubble raffle={catalog.raffle} currency={catalog.store.currency} />
       </View>
     );
   }
@@ -151,6 +153,7 @@ export function ShopHome({ asTab = false, headerRight }: { asTab?: boolean; head
         }
         refreshControl={refresh}
       />
+      <RaffleBubble raffle={catalog.raffle} currency={catalog.store.currency} />
     </View>
   );
 }

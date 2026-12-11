@@ -528,6 +528,10 @@ model StorefrontOrder {
   // code edit never rewrites existing orders. It REDUCES the total. NULL = no
   // code was applied.
   discount      Json?
+  // Raffle tickets earned/bought on this order — { raffleId, title, earned,
+  // bought }, snapshotted server-side at placement (lib/storefront/raffle). The
+  // tickets count in the draw once the order is confirmed. NULL = no tickets.
+  raffle        Json?
   // Append-only fulfillment journey: one entry per status transition, oldest
   // first, e.g. [{ status: "new", at }, { status: "confirmed", at }, …]. Drives
   // the storefront Track page's timeline. Seeded with the "new" event at create.

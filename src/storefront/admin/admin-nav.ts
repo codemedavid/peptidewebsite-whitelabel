@@ -77,6 +77,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { view: "sort-categories", label: "Product Sort Categories", hint: "Edit the catalog's sort menu", icon: "trend", tint: "purple", group: "weekly" },
   { view: "promo", label: "Promo Codes", hint: "Manage discounts", icon: "tag", tint: "red", group: "weekly" },
   { view: "referrals", label: "Referrals", hint: "Customers invite friends for rewards", icon: "users", tint: "green", group: "weekly" },
+  { view: "raffle", label: "Raffle", hint: "Prizes, entries and the winner draw", icon: "gift", tint: "amber", group: "weekly" },
   { view: "lab", label: "Lab Results", hint: "Manage COAs", icon: "shield", tint: "pink", group: "weekly" },
   { view: "couriers", label: "Couriers", hint: "Manage couriers", icon: "truck", tint: "mint", group: "weekly" },
   { view: "shipping", label: "Shipping", hint: "Manage rates", icon: "pin", tint: "cyan", group: "weekly" },

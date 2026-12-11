@@ -58,6 +58,7 @@
     "ios": "expo start --ios",
     "typecheck": "tsc --noEmit",
     "test:responsive": "tsx scripts/test-responsive.ts",
+    "test:shop-raffle": "tsx scripts/test-shop-raffle.ts",
     "test:tracker": "for f in scripts/test-tracker-*.ts; do echo \"\n▶ $f\"; tsx \"$f\" || exit 1; done",
     "lint": "expo lint",
     "doctor": "expo-doctor"

@@ -11973,3 +11973,26 @@
 }
 .sf-root .protocols__gallery--full .protocols__gallery-btn { width: 100%; max-width: 900px; }
 .sf-root .protocols__gallery--full .protocols__gallery-img { max-height: none; }
+
+/* While the cart drawer or a storefront sheet (raffle) is open, the "Get the
+   app" bar (AppPromoBar, outside .sf-root) steps aside so it can't cover the
+   drawer's or sheet's buttons. Set by CartCheckout / RafflePrizeBubble. */
+html[data-sf-overlay] [data-sf-app-bar] { opacity: 0; pointer-events: none; }
+
+/* Sold out: the whole product goes grey so it reads as unavailable at a
+   glance. Kept last so it wins over the Card Studio badge/colour variants. */
+.sf-root .product-card--soldout .product-card__media img,
+.sf-root .product-card--soldout .product-card__media-placeholder,
+.sf-root .sf-twh__row--soldout .sf-twh__avatar {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+.sf-root .product-card--soldout .product-card__body { opacity: 0.6; }
+.sf-root .product-card--soldout .product-card__badge,
+.sf-root .product-card--soldout[data-cd-badge] .product-card__badge,
+.sf-root .product-card--soldout[data-cd-dark][data-cd-badge] .product-card__badge {
+  background: color-mix(in srgb, var(--brand-text) 12%, var(--brand-surface));
+  color: var(--brand-text-muted);
+  border-color: transparent;
+}
+.sf-root .sf-twh__row--soldout .sf-twh__row-main { opacity: 0.6; }

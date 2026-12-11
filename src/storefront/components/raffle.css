@@ -1,0 +1,268 @@
+/* Raffle promo, shopper side: cart panel (RaffleCartPanel), the round prize
+   bubble and the raffle sheet (RafflePrizeBubble). Brand tokens only. */
+.sf-root {
+  --raffle-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --raffle-gold: #f5b301;
+}
+
+/* ── Cart panel ─────────────────────────────────────────────────────────── */
+.sf-root .sf-raffle-cart {
+  margin: 0 0 14px; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--raffle-gold) 12%, var(--brand-surface));
+  border: 1px solid color-mix(in srgb, var(--raffle-gold) 45%, transparent);
+  color: var(--brand-text);
+}
+.sf-root .sf-raffle-cart__head { display: flex; gap: 12px; align-items: center; }
+.sf-root .sf-raffle-cart__prize {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--brand-surface); box-shadow: 0 0 0 2px var(--raffle-gold);
+}
+.sf-root .sf-raffle-cart__prize img { width: 100%; height: 100%; object-fit: cover; }
+.sf-root .sf-raffle-cart__copy { display: grid; gap: 2px; min-width: 0; }
+.sf-root .sf-raffle-cart__copy strong { font-size: 14px; line-height: 1.35; }
+.sf-root .sf-raffle-cart__copy span { font-size: 12.5px; line-height: 1.4; color: var(--brand-text-muted); }
+.sf-root .sf-raffle-cart__bar {
+  height: 6px; margin-top: 10px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--raffle-gold) 22%, transparent);
+}
+.sf-root .sf-raffle-cart__bar span {
+  display: block; height: 100%; background: var(--raffle-gold); transform-origin: left center;
+  transition: transform 400ms var(--raffle-ease);
+}
+.sf-root .sf-raffle-cart__slots {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--raffle-gold) 50%, transparent); font-size: 14px; font-weight: 600;
+}
+.sf-root .sf-raffle-cart__slots small { display: block; font-weight: 400; font-size: 12.5px; color: var(--brand-text-muted); }
+.sf-root .sf-raffle-cart__add {
+  flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 0; cursor: pointer; font-weight: 700;
+  background: var(--brand-text); color: var(--brand-surface);
+  transition: transform 150ms var(--raffle-ease), opacity 150ms var(--raffle-ease);
+}
+.sf-root .sf-raffle-cart__add:hover { opacity: 0.88; }
+.sf-root .sf-raffle-cart__add:active { transform: scale(0.96); }
+.sf-root .sf-raffle-cart__stepper { display: inline-flex; align-items: center; gap: 4px; }
+.sf-root .sf-raffle-cart__stepper button {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--brand-text) 25%, transparent);
+  background: var(--brand-surface); color: var(--brand-text); font-size: 18px; line-height: 1; cursor: pointer;
+}
+.sf-root .sf-raffle-cart__stepper button:disabled { opacity: 0.4; cursor: not-allowed; }
+.sf-root .sf-raffle-cart__stepper output { min-width: 28px; text-align: center; font-weight: 700; }
+.sf-root .sf-raffle-cart button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+
+/* ── Prize bubble ───────────────────────────────────────────────────────── */
+.sf-root .sf-raffle-bubble {
+  /* Right edge, above the bottom bars (the "Get the app" banner is ~110px tall
+     on phones), the way Shopee floats its prize icon. */
+  position: fixed; right: 12px; bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 60;
+  animation: sf-raffle-in 500ms var(--raffle-ease) both;
+}
+.sf-root .sf-raffle-bubble__btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; cursor: pointer;
+}
+.sf-root .sf-raffle-bubble__img {
+  width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 28px;
+  background: var(--brand-surface);
+  box-shadow: 0 0 0 3px var(--raffle-gold), 0 10px 24px -8px rgba(0, 0, 0, 0.45);
+  animation: sf-raffle-bob 3.2s ease-in-out 1s infinite;
+}
+.sf-root .sf-raffle-bubble__img img { width: 100%; height: 100%; object-fit: cover; }
+.sf-root .sf-raffle-bubble__label {
+  max-width: 108px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; line-height: 1.25;
+  text-align: center; background: var(--raffle-gold); color: #1d1300;
+  box-shadow: 0 4px 10px -4px rgba(0, 0, 0, 0.35);
+}
+.sf-root .sf-raffle-bubble__btn:hover .sf-raffle-bubble__img { transform: scale(1.06); }
+.sf-root .sf-raffle-bubble__btn:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 4px; border-radius: 16px; }
+.sf-root .sf-raffle-bubble__close {
+  position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--brand-text); color: var(--brand-surface); font-size: 14px; line-height: 22px; padding: 0;
+}
+
+/* ── Raffle sheet ───────────────────────────────────────────────────────── */
+.sf-root .sf-raffle-sheet {
+  /* One column exactly the screen's width: a percentage width inside an
+     auto grid track resolves against the panel's own content in Safari, so
+     the panel came out 520px wide and ran off a phone's right edge. */
+  position: fixed; inset: 0; z-index: 90; display: grid; grid-template-columns: minmax(0, 1fr);
+  place-items: end center; overflow: hidden;
+  background: rgba(10, 10, 12, 0.55); animation: sf-raffle-fade 200ms ease both;
+}
+.sf-root .sf-raffle-sheet__panel {
+  position: relative; box-sizing: border-box; width: min(560px, 100vw); max-width: 100%; max-height: 88vh;
+  max-height: 88dvh; overscroll-behavior: contain; overflow-y: auto; padding: 26px 22px calc(22px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0; background: var(--brand-surface); color: var(--brand-text);
+  animation: sf-raffle-up 380ms var(--raffle-ease) both;
+}
+@media (min-width: 640px) {
+  .sf-root .sf-raffle-sheet { place-items: center; }
+  .sf-root .sf-raffle-sheet__panel { border-radius: 22px; }
+}
+.sf-root .sf-raffle-sheet__close {
+  position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--brand-text) 8%, transparent); color: var(--brand-text); font-size: 20px;
+}
+.sf-root .sf-raffle-sheet__eyebrow {
+  margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #8a6400;
+}
+.sf-root .sf-raffle-sheet__title { margin: 4px 0 2px; font-family: var(--brand-heading-font); font-size: clamp(24px, 4vw, 30px); line-height: 1.1; }
+.sf-root .sf-raffle-sheet__dates {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 10px 0 8px; overflow: hidden;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--raffle-gold) 45%, transparent);
+  background: color-mix(in srgb, var(--raffle-gold) 45%, transparent);
+}
+.sf-root .sf-raffle-sheet__dates > div { padding: 9px 12px; background: color-mix(in srgb, var(--raffle-gold) 8%, var(--brand-surface)); }
+.sf-root .sf-raffle-sheet__dates dt {
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand-text-muted);
+}
+.sf-root .sf-raffle-sheet__dates dd { margin: 2px 0 0; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.sf-root .sf-raffle-sheet__left { margin: 0 0 16px; font-size: 13px; font-weight: 600; color: var(--brand-text-muted); }
+.sf-root .sf-raffle-sheet__h { margin: 0 0 8px; font-size: 15px; }
+.sf-root .sf-raffle-sheet__steps { margin: 0 0 14px; padding-left: 20px; list-style: decimal; display: grid; gap: 6px; font-size: 14px; line-height: 1.45; }
+.sf-root .sf-raffle-sheet__mechanics { margin: 0 0 14px; font-size: 13.5px; line-height: 1.55; color: var(--brand-text-muted); white-space: pre-line; }
+.sf-root .sf-raffle-sheet__mine {
+  margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; font-size: 14px;
+  background: color-mix(in srgb, var(--raffle-gold) 14%, var(--brand-surface));
+}
+.sf-root .sf-raffle-sheet__actions .btn { width: 100%; }
+.sf-root .sf-raffle-sheet__permit { margin: 12px 0 0; font-size: 11.5px; text-align: center; color: var(--brand-text-muted); }
+
+@keyframes sf-raffle-in { from { opacity: 0; transform: translateY(16px) scale(0.9); } to { opacity: 1; transform: none; } }
+@keyframes sf-raffle-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes sf-raffle-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sf-raffle-up { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-root .sf-raffle-bubble,
+  .sf-root .sf-raffle-bubble__img,
+  .sf-root .sf-raffle-sheet,
+  .sf-root .sf-raffle-sheet__panel { animation: none; }
+  .sf-root .sf-raffle-cart__bar span { transition: none; }
+}
+
+/* ── Order confirmed: entries line ──────────────────────────────────────── */
+.sf-root .sf-raffle-confirm {
+  display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px;
+  font-size: 14px; line-height: 1.45; color: var(--brand-text);
+  background: color-mix(in srgb, var(--raffle-gold) 14%, var(--brand-surface));
+  border: 1px solid color-mix(in srgb, var(--raffle-gold) 45%, transparent);
+}
+
+/* ── Slot cap meter ("Only 250 slots available · 180 left") ───────────── */
+.sf-root .sf-raffle-slots { margin: 0 0 16px; display: grid; gap: 6px; }
+.sf-root .sf-raffle-cart .sf-raffle-slots { margin: 12px 0 0; }
+.sf-root .sf-raffle-slots p { margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13.5px; }
+.sf-root .sf-raffle-slots strong { font-weight: 800; }
+.sf-root .sf-raffle-slots span { color: var(--raffle-gold-ink, #7a5600); font-weight: 700; white-space: nowrap; }
+.sf-root .sf-raffle-slots__bar {
+  height: 8px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--raffle-gold) 18%, var(--brand-surface));
+}
+.sf-root .sf-raffle-slots__bar span {
+  display: block; height: 100%; width: 100%; transform-origin: left center;
+  background: linear-gradient(90deg, var(--raffle-gold), #ff8a00);
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* Sold out: the meter and the button go grey, so the raffle reads as closed. */
+.sf-root .sf-raffle-slots--soldout span { color: var(--brand-text-muted); }
+.sf-root .sf-raffle-slots--soldout .sf-raffle-slots__bar { background: color-mix(in srgb, var(--brand-text) 10%, var(--brand-surface)); }
+.sf-root .sf-raffle-slots--soldout .sf-raffle-slots__bar span { background: color-mix(in srgb, var(--brand-text) 28%, var(--brand-surface)); }
+.sf-root .sf-raffle-soldout-btn,
+.sf-root .sf-raffle-soldout-btn:hover,
+.sf-root .sf-raffle-soldout-btn:disabled {
+  background: color-mix(in srgb, var(--brand-text) 10%, var(--brand-surface));
+  border: 0; color: var(--brand-text-muted); box-shadow: none; transform: none; cursor: not-allowed; opacity: 1;
+}.sf-root .sf-raffle-zoom {
+  position: fixed; inset: 0; z-index: 1300; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center;
+  padding: max(56px, env(safe-area-inset-top)) 0 max(24px, env(safe-area-inset-bottom)); background: rgba(12, 8, 10, 0.92);
+  animation: sf-raffle-fade 180ms ease-out;
+}
+.sf-root .sf-raffle-zoom__close {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 44px; height: 44px; border-radius: 50%;
+  font-size: 26px; line-height: 1; color: #fff; background: rgba(255, 255, 255, 0.16);
+}
+@keyframes sf-raffle-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Rules ─────────────────────────────────────────────────────────────── */
+.sf-root .sf-raffle-sheet__rules,
+.sf-root .sf-raffle-cart__rules ul {
+  margin: 0 0 14px; padding-left: 18px; list-style: disc; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.5;
+}
+.sf-root .sf-raffle-cart__rules {
+  margin-top: 12px; padding-top: 12px; border-top: 1px dashed color-mix(in srgb, var(--raffle-gold) 55%, transparent);
+  display: grid; gap: 10px; font-size: 13.5px;
+}
+.sf-root .sf-raffle-cart__rules summary { cursor: pointer; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.sf-root .sf-raffle-cart__rules ul { margin: 8px 0 0; }
+.sf-root .sf-raffle-cart__rules label { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; cursor: pointer; }
+.sf-root .sf-raffle-cart__rules input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand-button); }
+.sf-root .sf-raffle-cart__warn { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: #b42318; }
+.sf-root .sf-raffle-cart__warn button { text-decoration: underline; font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-root .sf-raffle-zoom { animation: none; }
+  .sf-root .sf-raffle-slots__bar span { transition: none; }
+}
+.sf-root .sf-raffle-cart__hint { margin: 0 0 10px; text-align: center; font-size: 13px; font-weight: 700; color: var(--raffle-gold-ink, #7a5600); }
+
+/* ── Prize photo carousel ──────────────────────────────────────────────── */
+.sf-root .sf-raffle-carousel { position: relative; margin: 4px 0 18px; }
+.sf-root .sf-raffle-carousel__track {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  overscroll-behavior-x: contain; scrollbar-width: none; border-radius: 20px;
+}
+.sf-root .sf-raffle-carousel__track::-webkit-scrollbar { display: none; }
+.sf-root .sf-raffle-carousel__track:focus-visible { outline: 3px solid var(--brand-button); outline-offset: 3px; }
+.sf-root .sf-raffle-carousel__slide { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; }
+.sf-root .sf-raffle-carousel--sheet .sf-raffle-carousel__slide {
+  aspect-ratio: 1 / 1; max-height: 54vh;
+  /* Plain white: most product photos are shot on white, so any tint shows
+     the photo's own edges as a box inside the frame. */
+  background: #fff;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--raffle-gold) 45%, transparent);
+  border-radius: 20px;
+}
+.sf-root .sf-raffle-carousel__open { display: block; width: 100%; height: 100%; padding: 14px; cursor: zoom-in; }
+.sf-root .sf-raffle-carousel--sheet img { width: 100%; height: 100%; object-fit: contain; user-select: none; }
+.sf-root .sf-raffle-carousel__arrow {
+  position: absolute; top: calc(50% - 22px); transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--brand-text); background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16); transition: transform 150ms ease, opacity 150ms ease;
+}
+.sf-root .sf-raffle-carousel__arrow:hover { transform: translateY(-50%) scale(1.08); }
+.sf-root .sf-raffle-carousel__arrow:focus-visible { outline: 3px solid var(--brand-button); outline-offset: 2px; }
+.sf-root .sf-raffle-carousel__arrow--prev { left: 10px; }
+.sf-root .sf-raffle-carousel__arrow--next { right: 10px; }
+.sf-root .sf-raffle-carousel__foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; min-height: 24px; }
+.sf-root .sf-raffle-carousel__name { font-weight: 800; font-size: 16px; flex: 1; min-width: 0; }
+.sf-root .sf-raffle-carousel__dots { display: flex; gap: 6px; }
+.sf-root .sf-raffle-carousel__dots span {
+  width: 7px; height: 7px; border-radius: 999px; background: color-mix(in srgb, var(--brand-text) 22%, transparent);
+  transition: width 200ms ease, background 200ms ease;
+}
+.sf-root .sf-raffle-carousel__dots span.is-on { width: 20px; background: var(--raffle-gold); }
+.sf-root .sf-raffle-carousel__count { font-size: 13px; font-weight: 700; color: var(--brand-text-muted); font-variant-numeric: tabular-nums; }
+.sf-root .sf-raffle-sheet__prize-names { margin: 0 0 16px; font-weight: 700; font-size: 14px; }
+
+/* Full-screen viewer */
+.sf-root .sf-raffle-carousel--zoom { width: min(100vw, 1100px); margin: 0; }
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__track { border-radius: 0; }
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__slide { height: 76vh; height: 76dvh; display: grid; place-items: center; padding: 0 16px; }
+.sf-root .sf-raffle-carousel--zoom img {
+  max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 16px; background: #fff;
+  user-select: none;
+}
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__foot { justify-content: center; padding: 0 16px; color: #fff; }
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__name { flex: none; color: #fff; font-size: 18px; }
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__count { color: rgba(255, 255, 255, 0.75); }
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__dots span { background: rgba(255, 255, 255, 0.35); }
+.sf-root .sf-raffle-carousel--zoom .sf-raffle-carousel__dots span.is-on { background: var(--raffle-gold); }
+
+/* Touch screens swipe; the arrows are for mouse users. */
+@media (hover: none) {
+  .sf-root .sf-raffle-carousel--sheet .sf-raffle-carousel__arrow { opacity: 0.85; width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-root .sf-raffle-carousel__track { scroll-behavior: auto; }
+  .sf-root .sf-raffle-carousel__dots span, .sf-root .sf-raffle-carousel__arrow { transition: none; }
+}

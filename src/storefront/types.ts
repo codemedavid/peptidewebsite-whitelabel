@@ -237,6 +237,9 @@ export type OrderItem = {
   addedBy?: "store";
   changedByStore?: true;
   originalQty?: number;
+  /** A bought raffle slot (lib/storefront/raffle): no catalog product, priced
+   *  by the server from the raffle config. Every stock/report reader skips it. */
+  raffleSlot?: true;
 };
 
 /** The Ligwak re-total of a group-buy order, major units (lib/orders/gb-totals). */
@@ -327,6 +330,9 @@ export type Order = {
    *  store's note box is off or the buyer left it blank. */
   customerNote?: string;
   items: OrderItem[];
+  /** Raffle tickets snapshotted at placement (lib/storefront/raffle). They
+   *  count in the draw once the order is confirmed. Absent = no tickets. */
+  raffle?: import("@/lib/storefront/raffle").OrderRaffle;
   /** Fulfillment journey, oldest event first. Optional on legacy/demo orders. */
   statusHistory?: OrderStatusEvent[];
   /** Admin/service fee charged on this order, snapshotted SERVER-SIDE at
@@ -913,6 +919,11 @@ export type Brand = {
   referralsLive?: boolean;
   /** The program terms for the share card (lib/storefront/referrals). */
   referralProgram?: import("@/lib/storefront/referrals").ReferralProgram;
+  /** Raffle promo granted (FEATURES.STORE_RAFFLE): shows the admin view. */
+  raffleEntitled?: boolean;
+  /** Granted AND switched on: the promo (window included; the clock decides
+   *  whether it is live). Absent = no shopper-facing raffle. */
+  raffle?: import("@/lib/storefront/raffle").RafflePromo;
   // Server-projected from FEATURES.NOTIFY_ADMIN_ORDER: shows the store-admin
   // "Order Notifications" view (owner-only). Off → the view and its dashboard
   // tile are hidden and the order-alert email is never sent (admin-notify.ts

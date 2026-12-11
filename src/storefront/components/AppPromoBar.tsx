@@ -59,6 +59,9 @@ export function AppPromoBar({ storeName, colors, logoUrl, storeKey }: Props) {
     <aside
       aria-label={`${storeName} app`}
       aria-hidden={!visible}
+      // A full-screen storefront sheet (e.g. the raffle) sets
+      // html[data-sf-overlay] and hides this bar so it can't cover the sheet.
+      data-sf-app-bar=""
       className={[
         "fixed inset-x-3 z-[60] mx-auto max-w-md motion-safe:transition-[transform,opacity] motion-safe:duration-300 motion-safe:ease-out",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0",

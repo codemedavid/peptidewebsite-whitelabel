@@ -50,6 +50,7 @@ import {
 } from "@/lib/storefront/sort-categories";
 import { normalizeOnHandOrder, orderOnHandProducts } from "@/lib/storefront/on-hand-order";
 import { MembersOnlyCatalog } from "./MembersOnlyCatalog";
+import { ProductImageViewer, type ViewerPhoto } from "./ProductImageViewer";
 import { membersOnlyRound } from "../members-only";
 
 /**
@@ -199,6 +200,7 @@ function ProductGallery({
   selectedIndex,
   onSelect,
   onOpenDetail,
+  onZoom,
   alt,
   width,
   srcSetWidths,
@@ -209,6 +211,8 @@ function ProductGallery({
   onSelect: (optionIndex: number) => void;
   /** Absent in the Card Studio preview and in the modal — slides aren't clickable there. */
   onOpenDetail?: () => void;
+  /** Detail popup only: tapping a slide opens it full screen (ProductImageViewer). */
+  onZoom?: (slideIndex: number) => void;
   alt: string;
   width: number;
   srcSetWidths: number[];
@@ -313,6 +317,23 @@ function ProductGallery({
                 className="product-card__gallery-hit"
                 onClick={onOpenDetail}
                 aria-label={`View details for ${alt}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl(slide.src, { width })}
+                  srcSet={imageSrcSet(slide.src, srcSetWidths)}
+                  sizes={sizes}
+                  alt={slide.label}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </button>
+            ) : onZoom ? (
+              <button
+                type="button"
+                className="product-card__gallery-hit sf-detail__zoom"
+                onClick={() => onZoom(i)}
+                aria-label={`See ${slide.label} full screen`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -490,7 +511,11 @@ export function ProductCard({
   // auto-applies the bulk price at the per-product minimum (see checkout.ts), so
   // resellers get wholesale at checkout without it being advertised here.
   return (
-    <article className="product-card card" style={cd?.style} {...(cd?.data ?? {})}>
+    <article
+      className={productOut ? "product-card product-card--soldout card" : "product-card card"}
+      style={cd?.style}
+      {...(cd?.data ?? {})}
+    >
       {/* Opposite corner from the badge stack above, so the two never collide.
           Hidden until card hover on pointer devices (always shown on touch) —
           the owner needs it, the shopper does not. */}
@@ -770,6 +795,14 @@ export function ProductDetailModal({
   // A testimonial the customer asked to see large. The thumb below is 56px —
   // unreadable for the chat screenshots owners actually upload.
   const [reviewViewer, setReviewViewer] = useState<Review | null>(null);
+  // The photo open full screen (index into the viewer's photos), or null. The
+  // popup crops its photo; the viewer shows the whole image, much larger.
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
+  const zoomPhotos: ViewerPhoto[] = hasGallery(slides)
+    ? slides.map((s) => ({ src: s.src, label: s.label }))
+    : detail.image
+      ? [{ src: detail.image, label: detail.name }]
+      : [];
   // Starts on the first option, same as the catalog card it opened from, so the
   // price shows at once. A store that set Brand.variationPreselect=false starts
   // on nothing (-1) and shows no price until the customer clicks one.
@@ -798,7 +831,8 @@ export function ProductDetailModal({
     const onKey = (e: KeyboardEvent) => {
       // The review viewer sits on top and runs its own Escape handler. Stand
       // down while it is open, or one keypress dismisses both modals.
-      if (reviewViewer) return;
+      // Same for the full-screen photo viewer: Esc steps back to the popup.
+      if (reviewViewer || zoomAt !== null) return;
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -809,7 +843,7 @@ export function ProductDetailModal({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose, reviewViewer]);
+  }, [onClose, reviewViewer, zoomAt]);
 
   return (
     <div className="sf-detail-overlay" role="presentation" onClick={onClose}>
@@ -850,20 +884,31 @@ export function ProductDetailModal({
                 slides={slides}
                 selectedIndex={optIdx}
                 onSelect={setOptIdx}
+                onZoom={setZoomAt}
                 alt={detail.name}
                 width={720}
                 srcSetWidths={[360, 720, 1080]}
                 sizes="(max-width: 640px) 90vw, 520px"
               />
             ) : detail.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={imageUrl(detail.image, { width: 720 })}
-                srcSet={imageSrcSet(detail.image, [360, 720, 1080])}
-                sizes="(max-width: 640px) 90vw, 520px"
-                alt={detail.name}
-                decoding="async"
-              />
+              <button
+                type="button"
+                className="sf-detail__zoom"
+                onClick={() => setZoomAt(0)}
+                aria-label={`See ${detail.name} full screen`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl(detail.image, { width: 720 })}
+                  srcSet={imageSrcSet(detail.image, [360, 720, 1080])}
+                  sizes="(max-width: 640px) 90vw, 520px"
+                  alt={detail.name}
+                  decoding="async"
+                />
+                <span className="sf-detail__zoom-hint" aria-hidden>
+                  ⤢ Tap to enlarge
+                </span>
+              </button>
             ) : (
               <svg className="product-card__media-placeholder" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M32 4 6 16v32l26 12 26-12V16L32 4z" />
@@ -1013,6 +1058,16 @@ export function ProductDetailModal({
             review={reviewViewer}
             brand={brand}
             onClose={() => setReviewViewer(null)}
+          />
+        )}
+        {/* Same placement as the review viewer: inside .sf-detail so its
+            clicks never reach the product overlay. Stacks at z-index 1300. */}
+        {zoomAt !== null && zoomPhotos.length > 0 && (
+          <ProductImageViewer
+            photos={zoomPhotos}
+            startIndex={zoomAt}
+            productName={detail.name}
+            onClose={() => setZoomAt(null)}
           />
         )}
       </div>

@@ -24,6 +24,7 @@ export function OrderSummary({
   updating,
   shippingPending,
   invoice,
+  noShipping,
 }: {
   totals: Totals;
   currency: string;
@@ -34,6 +35,8 @@ export function OrderSummary({
   shippingPending?: boolean;
   /** A pay-after-close group-buy order: shipping is once per round. */
   invoice?: { addOn: boolean } | null;
+  /** A raffle-slots-only order: nothing ships, so no shipping line. */
+  noShipping?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -50,7 +53,7 @@ export function OrderSummary({
         : null}
       {showItems ? <Divider /> : null}
       <Line label="Subtotal" value={money(totals.subtotal, currency)} />
-      <Line
+      {noShipping ? null : <Line
         label={invoice ? "Shipping · once per group buy" : totals.courier ? `Shipping · ${totals.courier}` : "Shipping"}
         value={
           shippingPending
@@ -63,7 +66,7 @@ export function OrderSummary({
         }
         muted={shippingPending}
         color={invoice?.addOn && !shippingPending ? t.tone("success").fg : undefined}
-      />
+      />}
       {totals.adminFee ? <Line label={totals.adminFee.label} value={money(totals.adminFee.amount, currency)} /> : null}
       {totals.paymentFee ? <Line label={totals.paymentFee.label} value={money(totals.paymentFee.amount, currency)} /> : null}
       {totals.discount ? (

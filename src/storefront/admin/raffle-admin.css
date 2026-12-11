@@ -1,0 +1,61 @@
+/* Store admin → Raffle (AdminRaffle.tsx + RaffleSettingsCard.tsx). Builds on
+   referrals.css (rf-*); brand tokens only so it sits in every store palette. */
+.sf-root .rfl-page .rf-card { margin-bottom: 18px; }
+
+.sf-root .rfl-radios { display: grid; gap: 8px; margin-top: 6px; }
+.sf-root .rfl-radio {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--brand-text-muted) 22%, transparent);
+  transition: border-color 150ms var(--rf-ease), background-color 150ms var(--rf-ease);
+}
+.sf-root .rfl-radio:hover { border-color: color-mix(in srgb, var(--brand-accent) 45%, transparent); }
+.sf-root .rfl-radio.is-on { border-color: var(--brand-accent); background: var(--rf-tint); }
+.sf-root .rfl-radio input { margin-top: 3px; accent-color: var(--brand-accent); }
+.sf-root .rfl-radio strong { display: block; font-size: 14px; color: var(--brand-text); }
+.sf-root .rfl-radio small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--brand-text-muted); }
+.sf-root .rfl-radio:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+
+.sf-root .rfl-prizes { margin: 18px 0; display: grid; gap: 12px; }
+.sf-root .rfl-prize {
+  display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: start; padding: 12px;
+  border-radius: 14px; background: var(--rf-tint);
+}
+.sf-root .rfl-prize__thumb {
+  width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--brand-surface); color: var(--brand-text-muted); font-weight: 700;
+  box-shadow: 0 0 0 2px var(--brand-accent);
+}
+.sf-root .rfl-prize__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.sf-root .rfl-prize__fields { display: grid; gap: 10px; min-width: 0; }
+.sf-root .rfl-check { display: flex; gap: 8px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--brand-text); }
+.sf-root .rfl-check input { accent-color: var(--brand-accent); }
+
+.sf-root .rfl-draw__row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin: 6px 0 10px; }
+.sf-root .rfl-draw__row .rf-input { flex: 1 1 220px; }
+.sf-root .rfl-draw__btn { min-height: 44px; }
+.sf-root .rfl-winner { font-size: 15px; font-weight: 700; }
+.sf-root .rfl-draws { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.sf-root .rfl-draws li {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: baseline; padding: 10px 12px;
+  border-radius: 12px; background: var(--rf-tint); font-size: 14px; color: var(--brand-text);
+}
+.sf-root .rfl-draws time { color: var(--brand-text-muted); font-size: 12.5px; }
+
+.sf-root .rfl-table-wrap { overflow-x: auto; }
+.sf-root .rfl-table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--brand-text); }
+.sf-root .rfl-table th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--brand-text-muted); padding: 8px 10px; }
+.sf-root .rfl-table td { padding: 10px; border-top: 1px solid color-mix(in srgb, var(--brand-text-muted) 15%, transparent); vertical-align: top; }
+.sf-root .rfl-table td small { display: block; color: var(--brand-text-muted); font-size: 12px; }
+.sf-root .rfl-table tr.is-pending td { color: var(--brand-text-muted); }
+.sf-root .rfl-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 560px) {
+  .sf-root .rfl-prize { grid-template-columns: 48px 1fr; }
+  .sf-root .rfl-prize > .rf-btn { grid-column: 1 / -1; justify-self: start; }
+  .sf-root .rfl-draws li { grid-template-columns: 1fr; }
+}
+
+/* Extra prize photos (carousel) */
+.rfl-photos { display: grid; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px dashed rgba(0, 0, 0, 0.12); }
+.rfl-photos__label { margin: 0; font-size: 12.5px; font-weight: 700; opacity: 0.75; }
+.rfl-photos__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }

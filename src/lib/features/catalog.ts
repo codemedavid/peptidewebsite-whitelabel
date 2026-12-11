@@ -107,6 +107,11 @@ export const FEATURES = {
   // once their order is confirmed the referrer earns a voucher or store credit
   // (the owner picks). Operator-grantable, default OFF.
   STORE_REFERRALS: "storefront.referrals",
+  // Prize raffle promo: spend-earned tickets (1 per every ₱X), buyable raffle
+  // slots, a checkout nudge and a round prize bubble. Tickets count once the
+  // order is confirmed; the owner draws winners in the store admin.
+  // Operator-grantable, default OFF.
+  STORE_RAFFLE: "storefront.raffle",
   // Track-page delivery note (region → estimate card). Business/Automated
   // exclusive per the trial system; operator-grantable for legacy Starter stores.
   STORE_TRACK_NOTE: "storefront.track_note",
@@ -467,6 +472,9 @@ export const OPERATOR_GRANTABLE: ReadonlySet<FeatureKey> = new Set([
   // Customer referrals. Default OFF and granted per tenant; every referral,
   // voucher and store-credit path re-checks it server-side.
   FEATURES.STORE_REFERRALS,
+  // Raffle promo. Default OFF and granted per tenant; placement, the entries
+  // list and the draw re-check it server-side.
+  FEATURES.STORE_RAFFLE,
   // Timeline. Default OFF; a grant is inert until the owner writes steps and
   // switches it on in the store admin's Timeline editor.
   FEATURES.STORE_TIMELINE,
@@ -566,6 +574,7 @@ export const FEATURE_META: Record<FeatureKey, FeatureMeta> = {
   [FEATURES.STORE_QRPH_FEE]: { label: "QR PH processing fee", description: "Adds a configurable processing fee (default 2%) at checkout when the customer pays with QR PH, because QR PH charges the merchant a percentage, unlike GCash or a bank transfer. The store owner tags which of their payment methods is the QR PH one (Payment Methods \u2192 QR PH account); untagged methods are never charged. The fee is shown as its own line before the customer places the order and is re-derived server-side at placement. Operator-grantable, default OFF. Granting it changes what customers pay. A grant alone charges nothing until a method is tagged.", group: "Ecommerce" },
   [FEATURES.STORE_MADE_TO_ORDER]: { label: "Made-to-order products", description: "Lets the store owner mark a product \u201cMade to order\u201d: it is manufactured after the order is placed, so it sells with no inventory at all: never \u201cSold out\u201d, no cart cap, and confirming an order does not deduct stock. Set per product in the product editor and in Inventory, so a store can mix made-to-order items with stocked ones. Products the owner has not marked keep their normal stock gate. Operator-grantable, default OFF. Granting it removes an inventory safeguard; revoking it puts every marked product straight back on the stock gate.", group: "Catalog" },
   [FEATURES.STORE_CUSTOMER_ACCOUNTS]: { label: "Customer accounts", description: "Shoppers can create an account on the storefront (name, email, password), sign in, and open My Account to see their own order history, statuses and tracking. Orders placed while signed in are linked to the account; guest checkout keeps working. The store owner gets a Customers list in the store admin (with disable/enable). Operator-grantable, default OFF.", group: "Ecommerce" },
+  [FEATURES.STORE_RAFFLE]: { label: "Raffle promo", description: "A prize raffle for a set time: one ticket for every ₱X a customer spends, optional raffle slots to buy (with an order or on their own), an \"add ₱X more for a chance to win\" nudge at checkout and a round prize bubble while browsing. Tickets count once the order is confirmed. The owner sees every entry, exports the list and draws winners in the store admin. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_REFERRALS]: { label: "Customer referrals", description: "Every shopper with an account gets a personal referral code and share link (My Account). A new customer who uses it gets the owner's friend discount at checkout, and once their order is confirmed the referrer automatically earns a voucher or store credit, whichever the owner picked. The owner sees every referral, reward and credit balance in the store admin. Needs Customer accounts. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_BUYER_CONTACT]: { label: "Buyer contact & updates", description: "On every order (website + app), the admin picks where the buyer contacted them (WhatsApp number, or Telegram @username or number), and it is remembered for that buyer's next orders. Each status gets a ready-to-send update message (courier + tracking number once shipped) that opens straight in that chat. Operator-grantable, default OFF.", group: "Ecommerce" },
   [FEATURES.STORE_COURIER_BOOKING]: { label: "Courier booking link", description: "Lets the store owner put a booking / delivery form URL on a courier (Couriers \u2192 edit \u2192 Booking form link, e.g. a Lalamove form). At checkout, picking that courier shows a card linking to the form before the customer places their order; picking any other courier hides it. Not an API integration: nothing is booked or quoted automatically. Operator-grantable, default OFF; inert until a URL is saved.", group: "Ecommerce" },

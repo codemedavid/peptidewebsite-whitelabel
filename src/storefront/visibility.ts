@@ -28,6 +28,7 @@ export const MODULE_FEATURE: Record<string, FeatureKey> = {
   assessments: FEATURES.STORE_ASSESSMENT,
   timeline: FEATURES.STORE_TIMELINE,
   referrals: FEATURES.STORE_REFERRALS,
+  raffle: FEATURES.STORE_RAFFLE,
 };
 
 // Store-admin module ids whose gating feature is currently flagged "New". The
@@ -168,6 +169,9 @@ const ADMIN_VIEW_TOGGLE: Record<string, (b: Brand) => boolean> = {
   // Referrals manager: the operator grant (FEATURES.STORE_REFERRALS). Stays
   // visible while the owner has the program off so they can set it up.
   referrals: (b) => b.referralsEntitled === true,
+  // Raffle manager: the operator grant. Stays visible while the raffle is off
+  // or ended so the owner can set it up, read entries and draw winners.
+  raffle: (b) => b.raffleEntitled === true,
 
   // Articles manager — the blog ENTITLEMENT alone (not the page flag, which also
   // needs a published post: the owner must be able to write the first one).

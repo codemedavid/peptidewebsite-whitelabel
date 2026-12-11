@@ -1,4 +1,5 @@
 "use client";
+import "../components/raffle.css";
 
 // The "Order Confirmed" review screen. The order is ALREADY PLACED by the time
 // this renders — the customer is here to check it over and then pick how they
@@ -218,6 +219,20 @@ export function OrderConfirmedPage({
               : "Your order details have been pre-filled. Please review everything below, then click your preferred contact method to finalize your order."}
           </p>
         </header>
+
+        {/* Raffle entries this order earned or bought (lib/storefront/raffle). */}
+        {order?.raffle && (
+          <p className="sf-raffle-confirm" role="status">
+            <span aria-hidden>🎟️</span>
+            <span>
+              <strong>
+                {order.raffle.earned + order.raffle.bought}{" "}
+                {order.raffle.earned + order.raffle.bought === 1 ? "raffle entry" : "raffle entries"}
+              </strong>{" "}
+              in {order.raffle.title || "the raffle"}. They count once the store confirms your order.
+            </span>
+          </p>
+        )}
 
         {/* ── Reference ─────────────────────────────────────────────────── */}
         <div className="sf-confirm__ref">

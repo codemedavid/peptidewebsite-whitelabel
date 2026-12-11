@@ -1,6 +1,7 @@
 import "server-only";
 
 import { normalizeReferralProgram, referralProgramLive } from "@/lib/storefront/referrals";
+import { normalizeRafflePromo } from "@/lib/storefront/raffle";
 import { getUnlockSettings } from "@/lib/features/unlock-offers-server";
 import { unlocksOpenFor } from "@/lib/features/unlock-pricing";
 import { unstable_cache } from "next/cache";
@@ -410,6 +411,15 @@ export async function loadStorefrontBrand(
   brand.referralsLive = brand.referralsEntitled && referralProgramLive(referralProgram);
   if (brand.referralsLive) brand.referralProgram = referralProgram;
   else delete (brand as Record<string, unknown>).referralProgram;
+
+  // Raffle promo: the admin view needs the grant; the shopper surfaces (bubble,
+  // checkout nudge, slots) need the owner's switch on too. Ships the WINDOW,
+  // never a "live" verdict: this render is cached, so the clock where it runs
+  // decides (rafflePhase). Placement re-checks grant + window server-side.
+  const raffle = normalizeRafflePromo(config.raffle);
+  brand.raffleEntitled = !isDemoMode() && has(FEATURES.STORE_RAFFLE);
+  if (brand.raffleEntitled && raffle.enabled && raffle.id) brand.raffle = raffle;
+  else delete (brand as Record<string, unknown>).raffle;
 
   // Order-alert email (Automated package): gates the owner-only "Order
   // Notifications" store-admin view. When off the view/tile hide and no alert

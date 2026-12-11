@@ -8,13 +8,16 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { RADIUS, SPACE, TOUCH } from "@/theme/tokens";
 import { EmptyState, OfflineBanner, SkeletonList } from "@/ui/feedback";
 import { AppText, Button } from "@/ui/primitives";
-import { useCartRows, useCatalog, useQuote } from "../hooks";
+import { useCartRows, useCartSlots, useCatalog, useLiveRaffle, useQuote } from "../hooks";
 import { buyableLines, cartCount, issueCopy, type CartRow } from "../lib/cart";
-import { quoteRequest } from "../lib/checkout";
+import { isSlotOnly, quoteRequest } from "../lib/checkout";
 import { money } from "../lib/money";
+import { productSpend } from "../lib/raffle";
 import { useShop } from "../ShopProvider";
 import { OrderSummary } from "./OrderSummary";
 import { PromoMeter } from "./PromoMeter";
+import { RafflePanel } from "./raffle/RafflePanel";
+import { RulesHint } from "./raffle/RaffleRules";
 import { SaleCampaignBar } from "./SaleCampaignBar";
 import { Notice, ProductImage, QtyStepper } from "./ShopUI";
 import { CatalogError, ClosedBanner, goToSignIn } from "./ShopStates";
@@ -29,9 +32,13 @@ export function CartScreen() {
   const q = useCatalog();
   const rows = useCartRows(q.data);
   const lines = useMemo(() => buyableLines(rows), [rows]);
-  const quote = useQuote(lines.length > 0 ? quoteRequest(lines, null) : null);
+  const raffle = useLiveRaffle(q.data?.raffle);
+  // Slots go out only while the raffle is live and this cart may buy them.
+  const slots = useCartSlots(raffle, lines.length > 0);
+  const slotOnly = isSlotOnly(lines, slots);
+  const quote = useQuote(lines.length > 0 || slots > 0 ? quoteRequest(lines, null, undefined, slots) : null);
   const currency = q.data?.store.currency ?? "PHP";
-  const count = cartCount(shop.lines);
+  const count = cartCount(shop.lines) + slots;
   const title = <Stack.Screen options={{ title: count > 0 ? `Cart (${count})` : "Cart" }} />;
 
   if (!shop.hydrated || q.isPending) return <View style={{ flex: 1, backgroundColor: t.colors.bg }}>{title}<SkeletonList rows={3} /></View>;
@@ -43,7 +50,7 @@ export function CartScreen() {
       </View>
     );
   }
-  if (rows.length === 0) {
+  if (rows.length === 0 && slots === 0) {
     return (
       <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
         {title}
@@ -60,7 +67,11 @@ export function CartScreen() {
     : hasIssues
       ? "Remove the items that can't be ordered to continue."
       : quoteError;
-  const ready = !blocker && lines.length > 0 && !!quote.data && !quote.isStale;
+  // Buying raffle slots needs the rules ticked first.
+  const needsRules = slots > 0 && !shop.raffleRulesAccepted;
+  const ready = !blocker && !needsRules && (lines.length > 0 || slots > 0) && !!quote.data && !quote.isStale;
+  // The earned-ticket base: the server's product lines, else the catalog prices while it answers.
+  const spend = quote.data ? productSpend(quote.data.items) : rows.reduce((n, r) => n + (r.option?.price ?? 0) * r.line.qty, 0);
 
   function checkout() {
     if (shop.mode === "guest") {
@@ -84,7 +95,18 @@ export function CartScreen() {
         ListHeaderComponent={
           <View style={{ gap: SPACE.md, marginBottom: SPACE.md }}>
             {!catalog.open ? <ClosedBanner message={catalog.closedMessage} /> : null}
-            <PromoMeter currency={currency} vouchers={quote.data?.vouchers} freeShipping={quote.data?.freeShipping} />
+            {slotOnly ? null : <PromoMeter currency={currency} vouchers={quote.data?.vouchers} freeShipping={quote.data?.freeShipping} />}
+            <RafflePanel
+              raffle={raffle}
+              currency={currency}
+              productSubtotal={spend}
+              hasProducts={lines.length > 0}
+              slots={slots}
+              onSlots={shop.setRaffleSlots}
+              rulesAccepted={shop.raffleRulesAccepted}
+              onRulesAccepted={shop.setRaffleRulesAccepted}
+              entries={quote.isStale ? null : quote.data?.raffle}
+            />
           </View>
         }
         renderItem={({ item }) => (
@@ -100,19 +122,24 @@ export function CartScreen() {
         ListFooterComponent={
           <View style={[styles.summary, { backgroundColor: t.colors.surface, borderColor: t.colors.border }]}>
             {quote.data ? (
-              <OrderSummary totals={quote.data} currency={currency} showItems={false} updating={quote.isStale} shippingPending />
+              <OrderSummary totals={quote.data} currency={currency} showItems={slotOnly} updating={quote.isStale} shippingPending={!slotOnly} noShipping={slotOnly} />
             ) : quote.isError ? null : (
               <AppText variant="body" color="muted">Working out your total…</AppText>
             )}
             {quoteError ? <Notice tone="danger" icon="alert-circle">{quoteError}</Notice> : null}
             <AppText variant="caption" color="faint">
-              {quote.data?.autoApplied ? "Shipping and fees are added at checkout." : "Shipping, fees and promo codes are added at checkout."}
+              {slotOnly
+                ? "Raffle slots ship nothing. Fees and promo codes are added at checkout."
+                : quote.data?.autoApplied
+                  ? "Shipping and fees are added at checkout."
+                  : "Shipping, fees and promo codes are added at checkout."}
             </AppText>
           </View>
         }
       />
       <View style={[styles.bar, { paddingBottom: insets.bottom + SPACE.md, backgroundColor: t.colors.surface, borderTopColor: t.colors.border }]}>
         {blocker && blocker !== quoteError ? <AppText variant="caption" color={t.tone("warning").fg}>{blocker}</AppText> : null}
+        {needsRules ? <RulesHint /> : null}
         <Button
           label={shop.mode === "guest" ? "Sign in to check out" : quote.data ? `Checkout · ${money(quote.data.total, currency)}` : "Checkout"}
           icon={shop.mode === "guest" ? "log-in-outline" : "lock-closed-outline"}
