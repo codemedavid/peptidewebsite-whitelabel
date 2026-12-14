@@ -18,7 +18,7 @@ import "../components/raffle.css";
 
 import { orderCurrencySymbol } from "@/lib/storefront/markets";
 import { useEffect, useMemo, useState } from "react";
-import type { Brand } from "../types";
+import type { Brand, ContactChannel } from "../types";
 import { useStore } from "../store";
 import { BackLink } from "../components/BackLink";
 import {
@@ -26,6 +26,8 @@ import {
   formatOrderMessage,
   CONFIRM_HANDOFF_KEY,
 } from "@/lib/storefront/order-confirmation";
+import { composeOrderMessage } from "@/lib/storefront/order-message";
+import { hasCustomOrderMessage, normalizeOrderMessage } from "@/lib/storefront/order-message-template";
 import { activeChannels, channelUrl, channelPrefills, CHANNEL_LABELS } from "../checkout";
 import { isDirectHandoff } from "@/lib/storefront/checkout-handoff";
 import { isPageVisible } from "../visibility";
@@ -93,7 +95,7 @@ export function OrderConfirmedPage({
   brand: Brand;
   onBack: () => void;
 }) {
-  const { myOrders, products, toast } = useStore();
+  const { myOrders, products, toast, couriers, shippingLocations, paymentMethods } = useStore();
   // Read once on mount: sessionStorage is not reactive, and re-reading every
   // render would just churn.
   const [handoff, setHandoff] = useState<Handoff | null>(null);
@@ -139,10 +141,28 @@ export function OrderConfirmedPage({
   // session restored into a new tab) we rebuild it from the same view the
   // customer is looking at. Before, a missing hand-off left every channel button
   // inert — the one case where the customer most needed a way out.
-  const messageText = useMemo(() => {
+  //
+  // A store with its own order message (Tenant Settings → Order message) is
+  // always composed here, from the stored order, for the chat app being opened.
+  const customMessage = useMemo(() => normalizeOrderMessage(brand.orderMessage), [brand.orderMessage]);
+  const messageFor = (channel: ContactChannel | undefined): string => {
+    if (order && view && hasCustomOrderMessage(customMessage)) {
+      return composeOrderMessage(customMessage, view, order, {
+        storeName: brand.name,
+        couriers,
+        shippingLocations,
+        paymentMethods,
+        channel,
+      });
+    }
     if (handoff?.message) return handoff.message;
     return view ? formatOrderMessage(view, { brandName: brand.name }) : "";
-  }, [handoff, view, brand.name]);
+  };
+  // The copy button isn't tied to a chat app, so it names the one the customer
+  // picked at checkout, else the store's first.
+  const messageText = messageFor(
+    channels.find((c) => CHANNEL_LABELS[c.type] === order?.customer.contactMethod) ?? channels[0],
+  );
 
   // Shown only when copying fails outright, so the customer can still select the
   // text by hand — plus a manual toggle, since some people just want to see it.
@@ -151,12 +171,13 @@ export function OrderConfirmedPage({
   const send = async (type: string) => {
     const channel = channels.find((c) => c.type === type);
     if (!channel) return;
-    const url = channelUrl(channel, messageText);
+    const message = messageFor(channel);
+    const url = channelUrl(channel, message);
     // Telegram / Messenger / Instagram cannot carry a prefilled DM, so the
     // summary goes to the clipboard as a paste-in fallback. Awaited so the write
     // completes before we navigate the tab away.
     if (!channelPrefills(channel.type)) {
-      const copied = await copyText(messageText);
+      const copied = await copyText(message);
       toast(
         copied
           ? `Order copied. Paste it in ${CHANNEL_LABELS[channel.type]}`

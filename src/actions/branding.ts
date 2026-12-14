@@ -23,6 +23,7 @@ import {
 import { hashPassword } from "@/lib/auth/password-hash";
 import { validateStoreAdminCredentialInput } from "@/lib/auth/store-admin-credential";
 import { normalizeCheckoutButtons } from "@/lib/storefront/checkout-buttons";
+import { normalizeOrderMessage } from "@/lib/storefront/order-message-template";
 
 export type { BrandingAssetKind };
 export type UploadAssetResult = { url: string | null } | { error: string };
@@ -323,6 +324,15 @@ export async function saveRequirePaymentProofAction(
 }
 
 /**
+ * Save the order message customers send to the store's chat (Tenant Settings →
+ * Order message). Stored in `branding.config.orderMessage`; a blank body puts
+ * the store back on the built-in message.
+ */
+export async function saveOrderMessageAction(slug: string, input: unknown): Promise<SaveResult> {
+  return patchCheckoutConfig(slug, { orderMessage: normalizeOrderMessage(input) });
+}
+
+/**
  * Show or hide the Email field on the tenant's storefront checkout. Stored in
  * `branding.config` as `checkoutHideEmail` (see lib/storefront/checkout-fields).
  * Absent/false → Email shown and required (historical default).
@@ -350,7 +360,7 @@ export async function saveCheckoutWhatsappAction(
  *  `branding.config` blob — never clobbers the rest of the storefront config. */
 async function patchCheckoutConfig(
   slug: string,
-  patch: Record<string, boolean>,
+  patch: Record<string, unknown>,
 ): Promise<SaveResult> {
   if (!/^[a-z0-9-]{2,}$/.test(slug)) return { error: "Invalid tenant slug." };
 

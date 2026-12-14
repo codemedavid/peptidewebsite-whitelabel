@@ -50,6 +50,8 @@ export default async function TenantSettingsPage({
       initialCheckoutNote={contact.checkoutNote}
       initialMetaDescription={contact.metaDescription}
       initialCheckoutButtons={contact.checkoutButtons}
+      initialOrderMessage={contact.orderMessage}
+      orderMessageSample={contact.orderMessageSample}
       initialRequireProofOfPayment={contact.requireProofOfPayment}
       initialCheckoutHideEmail={contact.checkoutHideEmail}
       initialCheckoutWhatsapp={contact.checkoutWhatsapp}

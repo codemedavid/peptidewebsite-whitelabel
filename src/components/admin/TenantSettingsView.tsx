@@ -21,12 +21,16 @@ import {
   saveCheckoutHideEmailAction,
   saveCheckoutWhatsappAction,
   saveNoticeModalGrantAction,
+  saveOrderMessageAction,
   saveGbPaymentModeAction,
 } from "@/actions/branding";
 import { validateStoreAdminCredentialInput } from "@/lib/auth/store-admin-credential";
 import { CONTACT_CHANNEL_META, META_DESCRIPTION_MAX } from "@/lib/storefront/contact-channels";
 import type { CheckoutButtons } from "@/lib/storefront/checkout-buttons";
 import { CheckoutButtonsRows } from "@/components/admin/CheckoutButtonsRows";
+import { OrderMessageEditor } from "@/components/admin/OrderMessageEditor";
+import type { OrderMessageConfig } from "@/lib/storefront/order-message-template";
+import type { OrderMessageSampleStore } from "@/lib/storefront/order-message-sample";
 import {
   ADMIN_FEE_AMOUNT_MAX,
   ADMIN_FEE_LABEL_DEFAULT,
@@ -99,6 +103,9 @@ type Props = {
   initialMetaDescription: string;
   /** Owner wording for the checkout buttons; blank fields = built-in labels. */
   initialCheckoutButtons: CheckoutButtons;
+  /** The order message customers send to the chat; blank body = built-in. */
+  initialOrderMessage: OrderMessageConfig;
+  orderMessageSample: OrderMessageSampleStore;
   /** Whether checkout requires a proof-of-payment upload. */
   initialRequireProofOfPayment: boolean;
   initialCheckoutHideEmail: boolean;
@@ -131,6 +138,7 @@ const SECTIONS = [
   { id: "gbpay", label: "Group buy payment" },
   { id: "fee", label: "Admin fee" },
   { id: "copy", label: "Checkout copy" },
+  { id: "message", label: "Order message" },
   { id: "admin", label: "Admin access" },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["id"];
@@ -150,6 +158,8 @@ export function TenantSettingsView({
   initialCheckoutNote,
   initialMetaDescription,
   initialCheckoutButtons,
+  initialOrderMessage,
+  orderMessageSample,
   initialRequireProofOfPayment,
   initialCheckoutHideEmail,
   initialCheckoutWhatsapp,
@@ -185,6 +195,9 @@ export function TenantSettingsView({
   const [note, setNote] = useState(initialCheckoutNote);
   const [metaDescription, setMetaDescription] = useState(initialMetaDescription);
   const [buttons, setButtons] = useState<CheckoutButtons>(initialCheckoutButtons);
+  const [orderMessage, setOrderMessage] = useState<OrderMessageConfig>(initialOrderMessage);
+  // Bumped on reset, so the editor's Standard / Custom switch starts over too.
+  const [messageEditorKey, setMessageEditorKey] = useState(0);
 
   /* ---------- admin fee ---------- */
   // Master on/off for the whole admin-fee capability (the STORE_ADMIN_FEE
@@ -224,6 +237,7 @@ export function TenantSettingsView({
     note: initialCheckoutNote,
     metaDescription: initialMetaDescription,
     buttons: JSON.stringify(initialCheckoutButtons),
+    orderMessage: JSON.stringify(initialOrderMessage),
     feeEnabled: initialAdminFee.enabled,
     feeLabel: initialAdminFee.label,
     feeAmount: initialAdminFee.amount > 0 ? String(initialAdminFee.amount) : "",
@@ -239,6 +253,7 @@ export function TenantSettingsView({
     gbpay: false,
     fee: false,
     copy: false,
+    message: false,
     admin: false,
   });
   const [errors, setErrors] = useState<Partial<Record<SectionId, string>>>({});
@@ -258,6 +273,7 @@ export function TenantSettingsView({
     note !== baseline.current.note ||
     metaDescription !== baseline.current.metaDescription ||
     JSON.stringify(buttons) !== baseline.current.buttons;
+  const messageDirty = JSON.stringify(orderMessage) !== baseline.current.orderMessage;
   const feeDirty =
     feeEnabled !== baseline.current.feeEnabled ||
     feeLabel !== baseline.current.feeLabel ||
@@ -270,7 +286,7 @@ export function TenantSettingsView({
     hasExistingPassword: hasAdminPassword,
   });
   const anyDirty =
-    ordersDirty || channelsDirty || proofDirty || feeDirty || copyDirty || adminDirty;
+    ordersDirty || channelsDirty || proofDirty || feeDirty || copyDirty || messageDirty || adminDirty;
 
   /* ---------- admin-fee validation + preview ---------- */
   const feeAmountNum = Number(feeAmount);
@@ -364,6 +380,29 @@ export function TenantSettingsView({
       return true;
     }
     setErrors((e) => ({ ...e, proof: res.error }));
+    return false;
+  }
+
+  function resetMessage() {
+    setOrderMessage(JSON.parse(baseline.current.orderMessage));
+    setMessageEditorKey((k) => k + 1);
+    setErrors((e) => ({ ...e, message: undefined }));
+  }
+
+  async function saveMessage(): Promise<boolean> {
+    setSaving("message");
+    setErrors((e) => ({ ...e, message: undefined }));
+    const res = await saveOrderMessageAction(slug, orderMessage);
+    setSaving(null);
+    if ("ok" in res) {
+      baseline.current = { ...baseline.current, orderMessage: JSON.stringify(orderMessage) };
+      setSaved((s) => ({ ...s, message: true }));
+      return true;
+    }
+    setErrors((e) => ({
+      ...e,
+      message: res.error === "FORBIDDEN" ? "You don't have permission to change this." : res.error,
+    }));
     return false;
   }
 
@@ -463,6 +502,7 @@ export function TenantSettingsView({
     if ((channelsDirty || copyDirty) && incompleteChannels.length === 0) await saveChannelsAndCopy("channels");
     if (proofDirty) await saveProof();
     if (feeDirty && feeValid) await saveFee();
+    if (messageDirty) await saveMessage();
     if (adminDirty && adminCheck.ok) await saveAdminPassword();
     setSaving(null);
   }
@@ -481,6 +521,7 @@ export function TenantSettingsView({
     setNote(b.note);
     setMetaDescription(b.metaDescription);
     setButtons(JSON.parse(b.buttons));
+    resetMessage();
     setFeeEnabled(b.feeEnabled);
     setFeeLabel(b.feeLabel);
     setFeeAmount(b.feeAmount);
@@ -499,6 +540,7 @@ export function TenantSettingsView({
     gbpay: useRef<HTMLElement>(null),
     fee: useRef<HTMLElement>(null),
     copy: useRef<HTMLElement>(null),
+    message: useRef<HTMLElement>(null),
     admin: useRef<HTMLElement>(null),
     domains: useRef<HTMLElement>(null),
   };
@@ -538,6 +580,7 @@ export function TenantSettingsView({
     gbpay: gbPayMode === "pay_later" ? "After" : "Before",
     fee: feeEnabled ? "On" : "Off",
     copy: "",
+    message: orderMessage.body.trim() ? "Custom" : "Standard",
     admin: hasAdminPassword && baseline.current.adminEmail ? "Set" : "Not set",
     domains: "",
   };
@@ -1429,6 +1472,63 @@ export function TenantSettingsView({
                     </>
                   ) : (
                     "Save copy"
+                  )}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* ---------- order message ---------- */}
+          <section className="set-card" ref={refs.message} data-section="message">
+            <div className="set-card-head">
+              <div>
+                <span className="set-eyebrow">Checkout</span>
+                <h2>Order message</h2>
+                <p className="set-desc">
+                  The message customers send to the store&apos;s chat after they check out, with
+                  their order details already filled in.
+                </p>
+              </div>
+            </div>
+            <div className="set-card-body">
+              <OrderMessageEditor
+                key={messageEditorKey}
+                value={orderMessage}
+                onChange={(next) => {
+                  setOrderMessage(next);
+                  setSaved((s) => ({ ...s, message: false }));
+                }}
+                storeName={name}
+                orderNumber={preview}
+                channel={channels.find((c) => c.enabled && c.destination.trim())}
+                sample={orderMessageSample}
+              />
+            </div>
+            <div className="set-foot">
+              <span className="hint">
+                <Ic.AlertCircle />
+                Applies to new orders as soon as you save.
+              </span>
+              <div className="set-foot-actions">
+                {errors.message && (
+                  <span role="alert" className="set-err" style={{ alignSelf: "center" }}>
+                    {errors.message}
+                  </span>
+                )}
+                <button className="btn btn-ghost btn-sm" disabled={!messageDirty || saving !== null} onClick={resetMessage}>
+                  Reset
+                </button>
+                <button
+                  className="btn btn-accent btn-sm"
+                  onClick={() => void saveMessage()}
+                  disabled={!messageDirty || saving !== null}
+                >
+                  {saving === "message" ? "Saving…" : saved.message && !messageDirty ? (
+                    <>
+                      <Ic.Check /> Saved
+                    </>
+                  ) : (
+                    "Save message"
                   )}
                 </button>
               </div>

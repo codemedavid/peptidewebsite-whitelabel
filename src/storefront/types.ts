@@ -1221,6 +1221,9 @@ export type Brand = {
   /** Owner wording for the checkout buttons (lib/storefront/checkout-buttons).
    *  Blank/absent fields keep the built-in labels. Not gated. */
   checkoutButtons?: Record<string, string>;
+  /** The operator's own order message (lib/storefront/order-message-template).
+   *  Absent or a blank body keeps the built-in message. Not gated. */
+  orderMessage?: { body?: string; item?: string; itemGap?: boolean; pending?: string };
   /** Drop the Email field from checkout (see lib/storefront/checkout-fields).
    *  Absent/false = Email shown and required, as before. */
   checkoutHideEmail?: boolean;

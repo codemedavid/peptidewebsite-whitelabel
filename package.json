@@ -181,6 +181,7 @@
     "test:pepweb-landing": "tsx scripts/test-pepweb-landing.ts",
     "test:checkout-total": "tsx scripts/test-checkout-total.ts",
     "test:checkout-buttons": "tsx scripts/test-checkout-buttons.ts",
+    "test:order-message": "tsx scripts/test-order-message.ts",
     "test:yearly-subscription": "tsx scripts/test-yearly-subscription.ts",
     "test:contact-channels": "tsx scripts/test-contact-channels.ts",
     "test:onboarding-contact": "tsx scripts/test-onboarding-contact.ts",

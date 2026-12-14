@@ -36,6 +36,8 @@ import { normalizeOrderNumberFormat, type OrderNumberFormat } from "@/lib/orders
 import { normalizeContactChannels } from "@/lib/storefront/contact-channels";
 import { normalizeAdminFee, type AdminFeeConfig } from "@/lib/storefront/admin-fee";
 import { normalizeCheckoutButtons, type CheckoutButtons } from "@/lib/storefront/checkout-buttons";
+import { normalizeOrderMessage, type OrderMessageConfig } from "@/lib/storefront/order-message-template";
+import { readSampleStore, type OrderMessageSampleStore } from "@/lib/storefront/order-message-sample";
 import { BRAND } from "@/storefront/data";
 import type { ContactChannel } from "@/storefront/types";
 
@@ -422,6 +424,10 @@ export type TenantContactChannels = {
   metaDescription: string;
   /** Owner wording for the checkout buttons; blank fields = built-in labels. */
   checkoutButtons: CheckoutButtons;
+  /** The order message customers send to the chat; blank body = built-in. */
+  orderMessage: OrderMessageConfig;
+  /** The store's own couriers, areas and accounts, for the message preview. */
+  orderMessageSample: OrderMessageSampleStore;
   /** Whether checkout requires a proof-of-payment upload (default true). */
   requireProofOfPayment: boolean;
   /** Whether checkout hides the Email field (default false). */
@@ -450,6 +456,8 @@ export async function getTenantContactChannels(
     metaDescription:
       typeof config.metaDescription === "string" ? config.metaDescription : "",
     checkoutButtons: normalizeCheckoutButtons(config.checkoutButtons),
+    orderMessage: normalizeOrderMessage(config.orderMessage),
+    orderMessageSample: readSampleStore(config),
     // Absent → required (historical default); only an explicit false opts out.
     requireProofOfPayment: config.requireProofOfPayment !== false,
     checkoutHideEmail: config.checkoutHideEmail === true,
