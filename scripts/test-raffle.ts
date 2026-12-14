@@ -351,6 +351,7 @@ check("rules: defaults promise the refund when capped; owner lines win", () => {
   assert.ok(capped.some((r) => /Only 250 slots/.test(r)));
   assert.ok(capped.some((r) => /fully refunded/.test(r)));
   assert.ok(capped.some((r) => /open more slots/.test(r)));
+  assert.ok(capped.some((r) => /^Free slots .* not refunded/.test(r)));
   assert.ok(!raffleRules(promo()).some((r) => /refunded/.test(r)));
   assert.deepEqual(raffleRules(promo({ rules: " Rule A \n\n Rule B " })), ["Rule A", "Rule B"]);
 });

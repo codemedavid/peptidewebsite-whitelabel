@@ -404,7 +404,15 @@ export function AdminPage({
   if (activeView === "lab") return <AdminLabResults brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "promo") return <AdminPromoCodes brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "referrals") return <AdminReferrals brand={brand} onBack={() => setView("dashboard")} />;
-  if (activeView === "raffle") return <AdminRaffle brand={brand} onBack={() => setView("dashboard")} />;
+  if (activeView === "raffle") {
+    return (
+      <AdminRaffle
+        brand={brand}
+        onBack={() => setView("dashboard")}
+        onOpenOrders={isViewAllowed(actor, "orders") ? () => setView("orders") : undefined}
+      />
+    );
+  }
   if (activeView === "pay") return <AdminPaymentMethods brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "notify") return <AdminOrderNotifications brand={brand} onBack={() => setView("dashboard")} />;
   if (activeView === "unlock") {

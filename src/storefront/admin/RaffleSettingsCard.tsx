@@ -192,8 +192,8 @@ export function RaffleSettingsCard({ draft, currency, problem, dirty, saving, sa
       <label className="rf-input">
         <span>Raffle rules shoppers must agree to (one per line; leave blank for the defaults below)</span>
         <textarea
-          className="admin-input"
-          rows={5}
+          className="admin-textarea"
+          rows={9}
           maxLength={RAFFLE_RULES_MAX}
           value={draft.rules}
           placeholder={raffleRules({ ...draft, rules: "" }).join("\n")}
@@ -204,7 +204,7 @@ export function RaffleSettingsCard({ draft, currency, problem, dirty, saving, sa
       <div className="rf-grid">
         <label className="rf-input">
           <span>Mechanics shown to shoppers (optional)</span>
-          <textarea className="admin-input" rows={4} maxLength={RAFFLE_MECHANICS_MAX} value={draft.mechanics} onChange={(e) => set("mechanics", e.target.value)} />
+          <textarea className="admin-textarea" rows={4} maxLength={RAFFLE_MECHANICS_MAX} value={draft.mechanics} onChange={(e) => set("mechanics", e.target.value)} />
         </label>
         <div className="rf-field">
           <label className="rf-input">

@@ -205,6 +205,7 @@ export function raffleRules(p: Pick<RafflePromo, "totalSlots" | "rules" | "endsA
     out.push(
       `The draw happens only when all ${n} slots are filled. If they aren't filled by the end of the raffle, every bought slot is fully refunded.`,
     );
+    out.push("Free slots you get from your purchase are not refunded if the raffle doesn't push through.");
     out.push("If more people want to join, the store may open more slots.");
   }
   out.push("Your entries count once the store confirms your order. A cancelled order loses its entries.");
