@@ -17,8 +17,7 @@ import {
   heroMediaScrimAlpha,
 } from "@/lib/storefront/hero-media";
 import { HeroCountdown } from "./HeroCountdown";
-import { TimelineCard } from "./TimelineCard";
-import { isTimelineVisible } from "@/lib/storefront/timeline";
+import { HeroTimeline } from "./HeroTimeline";
 
 export function Hero({
   brand,
@@ -137,11 +136,7 @@ export function Hero({
   // Owner-written Timeline placed in the hero (store admin → Timeline). It
   // renders under the hero content rather than inside each variant's copy
   // column, so every layout keeps its own composition.
-  const timeline = isTimelineVisible(brand.timeline, "hero") && brand.timeline && (
-    <div className="container hero__timeline-below">
-      <TimelineCard config={brand.timeline} variant="hero" />
-    </div>
-  );
+  const timeline = <HeroTimeline brand={brand} />;
 
   const ctas = brand.heroShowCtas !== false && (
     <div className="hero__ctas">

@@ -24,6 +24,7 @@ import { StoreClosedNotice } from "./components/StoreClosedNotice";
 import { BrandPageLoader } from "./components/BrandPageLoader";
 import { isTrialPaused } from "@/lib/trial/trial-state";
 import { Hero } from "./components/Hero";
+import { HeroTimeline } from "./components/HeroTimeline";
 import { Categories } from "./components/Categories";
 import { CategorySectionsCatalog } from "./components/category-sections/CategorySectionsCatalog";
 import { Catalog } from "./components/Catalog";
@@ -742,13 +743,16 @@ function Shell({
 
       {(activePage === "home" || activePage === "catalog") && !catalogIsOwnScreen && !gbOnlyHome && brand.homeLayout !== "two-ways" && (
         <>
-          {brand.showHero !== false && (
+          {brand.showHero !== false ? (
             <Hero
               brand={heroBrand}
               onPrimary={heroCtaHandler(1)}
               onSecondary={heroCtaHandler(2)}
               onMedia={heroMediaHandler}
             />
+          ) : (
+            // Hero hidden: keep the timeline the owner placed on the home page.
+            <HeroTimeline brand={brand} standalone />
           )}
           {/* Nothing to filter on a members-only shelf. */}
           {brand.showCategories !== false && !membersOnly && !categorySections && (

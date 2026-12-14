@@ -2130,6 +2130,8 @@
   position: relative;
   z-index: 1;
 }
+/* Hero hidden: the card stands alone between the header and the catalog. */
+.sf-root .hero__timeline-below--standalone { padding-top: clamp(16px, 3vw, 32px); }
 .sf-root .sf-timeline--hero { margin: 0; }
 @media (min-width: 720px) {
   .sf-root .sf-timeline--hero .sf-timeline__list {
